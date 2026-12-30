@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 
 [assembly:AssemblyTitle("乐游会议室安装程序")]
 [assembly:AssemblyProduct("乐游会议室")]
-[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 
 sealed class RoomSetup:Form {
     const string App="乐游会议室";
@@ -58,7 +58,7 @@ sealed class RoomSetup:Form {
             }
         }
         foreach(string name in new[]{"乐游会议室.exe","server.mjs","bin/node.exe",
-            "local-agy.mjs","web/index.html"})
+            "local-agy.mjs","project.mjs","web/index.html"})
             if(!File.Exists(Path.Combine(folder,name)))throw new IOException("所需文件缺失。");
     }
     static void Shortcut(string path,string exe){
@@ -75,7 +75,26 @@ sealed class RoomSetup:Form {
     T Put<T>(T ctrl,int x,int y,int w,int h)where T:Control{
         ctrl.SetBounds(P(x),P(y),P(w),P(h));Controls.Add(ctrl);return ctrl;
     }
+    static void InstallPrepared(string work,string destination,bool updating){
+        if(!updating){Directory.Move(work,destination);return;}
+        if((File.GetAttributes(destination)&FileAttributes.ReparsePoint)!=0||
+            !File.Exists(Path.Combine(destination,"server.mjs"))||
+            !File.Exists(Path.Combine(destination,"local-agy.mjs"))||
+            !File.ReadAllText(Path.Combine(destination,"server.mjs")).Contains("leyou-meeting-v"))
+            throw new IOException("无法确认旧版安装目录，已停止更新。");
+        System.Threading.EventWaitHandle running;
+        if(System.Threading.EventWaitHandle.TryOpenExisting(@"Local\LeyouMeetingPublicDesktop_17846_Show",out running)){
+            running.Dispose();throw new IOException("请先从托盘大退乐游会议室，再点更新。");
+        }
+        if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(p=>p.Port==17846))
+            throw new IOException("旧版服务仍在运行，请先退出会议室。");
+        string backup=destination+"-backup-"+Guid.NewGuid().ToString("N").Substring(0,10);
+        Directory.Move(destination,backup);
+        try{Directory.Move(work,destination);}
+        catch{Directory.Move(backup,destination);throw;}
+    }
     RoomSetup(){
+        bool updating=File.Exists(main);
         Text="安装乐游会议室";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode=AutoScaleMode.None;Font=new Font("Microsoft YaHei UI",10);
         using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
@@ -96,6 +115,16 @@ sealed class RoomSetup:Form {
         var stop=Put(new Button{Text="取消",DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.Flat},207,346,103,42);
         stop.FlatAppearance.BorderColor=Color.FromArgb(195,216,209);
         var install=Put(new Button{Text="安装并打开",FlatStyle=FlatStyle.Flat,BackColor=green,ForeColor=Color.White},324,346,155,42);
+        if(updating){
+            Text="更新乐游会议室 · 1.1.0";
+            install.Text="更新并打开";
+            info.Text="先从托盘大退。更新会保留旧版备份和会议记录。";
+            string old=Path.Combine(target,"web","meeting.mjs");
+            if(File.Exists(old)){
+                var match=Regex.Match(File.ReadAllText(old),@"host:'([^']+)'");
+                if(match.Success&&Valid.IsMatch(match.Groups[1].Value))name.Text=match.Groups[1].Value;
+            }
+        }
         install.FlatAppearance.BorderSize=0;AcceptButton=install;CancelButton=stop;
         FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
         install.Click+=async(s,e)=>{
@@ -105,16 +134,16 @@ sealed class RoomSetup:Form {
             }
             busy=true;stop.Enabled=install.Enabled=name.Enabled=false;
             try{
-                if(!File.Exists(main)){
-                    if(File.Exists(link))throw new IOException("桌面已有同名快捷方式，请先移开原快捷方式。");
-                    if(Directory.Exists(target))throw new IOException("目标文件夹已经存在。请先检查 "+target);
+                {
+                    if(!updating&&File.Exists(link))throw new IOException("桌面已有同名快捷方式，请先移开原快捷方式。");
+                    if(!updating&&Directory.Exists(target))throw new IOException("目标文件夹已经存在。请先检查 "+target);
                     if(new DriveInfo(Path.GetPathRoot(target)).AvailableFreeSpace<space)throw new IOException("安装盘空间不足，请预留 "+required+"。");
                     string work=target+"-"+Guid.NewGuid().ToString("N").Substring(0,10);
                     info.Text="正在准备会议室…";
                     var progress=new Progress<int>(p=>{bar.Value=p;info.Text="正在安装本地组件   "+p+"%";});
                     try{
                         await Task.Run(()=>Extract(work,n,((IProgress<int>)progress).Report));
-                        Directory.Move(work,target);
+                        InstallPrepared(work,target,updating);
                     }catch{
                         if(Directory.Exists(work)&&(File.GetAttributes(work)&FileAttributes.ReparsePoint)==0&&Path.GetFullPath(work).StartsWith(target+"-",StringComparison.OrdinalIgnoreCase))
                             Directory.Delete(work,true);
@@ -134,11 +163,7 @@ sealed class RoomSetup:Form {
     [STAThread]static void Main(){
         SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         try{
-            if(File.Exists(main)){
-                if(MessageBox.Show("已安装乐游会议室，是否打开？",App,MessageBoxButtons.YesNo)==DialogResult.Yes){
-                    Shortcut(link,main);Process.Start(new ProcessStartInfo(main){WorkingDirectory=target});
-                }
-            }else Application.Run(new RoomSetup());
+            Application.Run(new RoomSetup());
         }catch(Exception ex){MessageBox.Show(ex.Message,App,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     }
 }

@@ -959,7 +959,7 @@ test('服务身份、来源校验、并行发言与重复请求拦截',async t=>
   await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
   t.after(()=>server.stopRoom())
   const url='http://127.0.0.1:'+server.address().port
-  assert.deepEqual(await (await fetch(url+'/ping')).json(),{app:'leyou-meeting-v100'})
+  assert.deepEqual(await (await fetch(url+'/ping')).json(),{app:'leyou-meeting-v110'})
   assert.equal((await fetch(url+'/agy-models')).status,403)
   const html=await (await fetch(url)).text()
   assert.ok(html.includes('<title>乐游会议室 · Leyou Meeting</title>'))

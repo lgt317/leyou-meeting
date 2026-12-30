@@ -5,6 +5,7 @@
 <meta name="leyou-meeting" content="__TOKEN__">
 <meta name="room-mode" content="__ROOM_MODE__">
 <meta name="model-picker" content="__MODEL_PICKER__">
+<meta name="project" content="__PROJECT__">
 <meta name="continuity" content="__CONTINUITY__">
 <meta name="gpt-profile" content="__GPT_PROFILE__">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/mark.svg#leyou-2"><title>乐游会议室 · Leyou Meeting</title>
@@ -96,6 +97,7 @@
       <button data-action="free" title="两位轮流讨论"><i data-icon="chat"></i>自由讨论</button>
       <button data-action="debate" title="设置双方立场并辩论"><i data-icon="swap"></i>辩论模式</button>
       <button data-action="experts"><i data-icon="group"></i>专家身份</button>
+      <button data-action="workMode" aria-pressed="false" title="授权本场工作目录"><i data-icon="edit"></i>工作模式</button>
     </div>
     <div id="workflow" role="group" aria-label="会议工具" hidden>
       <button data-action="organize"><i data-icon="notes"></i>整理纪要</button>
@@ -123,8 +125,11 @@
       <button id="micFinish" class="small" hidden>完成</button>
       <button id="voiceStop" class="link">停止</button>
     </div>
+    <div id="workBar" hidden><i data-icon="check"></i><button id="workFolder" data-action="workSettings" aria-label="设置工作目录和联网权限"></button><span id="workScope"></span><button data-action="workSettings" class="workPrefs">设置</button><button id="endWork" data-action="endWork">关闭</button></div>
+    <aside id="projectNotice" hidden><span></span><button data-action="useProject" type="button">开启工作模式 ↗</button></aside>
     <div class="composer">
       <input type="file" id="imagePicker" accept="image/png,image/jpeg,image/webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" multiple hidden>
+      <div id="draftQuotes" aria-label="待发送引用" aria-live="polite" hidden></div>
       <div class="pictureStrip" id="draftImages" aria-label="待发送附件" hidden></div>
       <textarea rows="2" id="draft" maxlength="6000" aria-label="提出议题" aria-describedby="hint" placeholder="说说你的想法，或用「GPT，」「Gemini，」开头点名…"></textarea>
       <div class="controls">
@@ -143,6 +148,7 @@
 </main>
 <dialog aria-labelledby="dialog-title"><div class="dhead"><h2 id="dialog-title"></h2><button class="bare" data-action="close" aria-label="关闭窗口"><i data-icon="x"></i></button></div>
 <div id="inside"></div><div id="actions"></div></dialog>
+<button id="addSelection" type="button" hidden>添加到对话</button>
 <div id="toast" role="status"></div>
 <script type="module" src="/app.mjs"></script>
 </body></html>

@@ -1,15 +1,15 @@
 ![乐游会议室 · Leyou Meeting — 你来主持，GPT 和 Gemini 同桌讨论](docs/images/cover.png)
 
 <p align="center">
-  <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/leyou-meeting-1.0.0-windows-x64.zip"><img src="docs/images/download.png" width="270" alt="下载乐游会议室 v1.0.0 Windows x64 安装包"></a>
+  <a href="https://github.com/lgt317/leyou-meeting/releases/latest"><img src="docs/images/download.png" width="270" alt="下载乐游会议室 Windows x64 安装包"></a>
 </p>
 <p align="center">
-  <a href="#安装桌面版">安装说明</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest">最新版本</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 校验</a> · <a href="README.en.md">English</a>
+  <a href="#安装桌面版">安装说明</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest">最新版本</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest/download/SHA256SUMS.txt">SHA-256 校验</a> · <a href="README.en.md">English</a>
 </p>
 
 **乐游会议室**让你在一个窗口里指挥两位 AI。让 GPT 起草方案，请 Gemini 挑出漏洞，再让他俩针对分歧各自作答。你来拍板，结论和讨论留在同一份纪要里。
 
-> **下载前请确认**　Windows 10/11 x64，已安装 Chrome 或 Edge。两位成员分别使用你自己的 Codex CLI 和 Antigravity CLI 账号与额度。v1.0.0 安装包约 41 MB，未签名。
+> **下载前请确认**　Windows 10/11 x64，已安装 Chrome 或 Edge。两位成员分别使用你自己的 Codex CLI 和 Antigravity CLI 账号与额度。安装包约 41 MB，未签名。
 
 ## 一场会，三种开法
 
@@ -30,7 +30,21 @@
 3. 点「整理纪要」，再点「邀请二号评审」。Gemini 可以质疑或推翻建议。需要双方回应分歧时，再点「交叉印证」。
 4. 把有价值的轮次标星，写下定论，导出 Markdown 纪要。要试另一条思路，可以从某一轮开启分支。
 
+**引用追问**　选中回答中的一段文字，点击「添加到对话」。输入框上方会显示原文和来源，可以添加多段、查看或移除。输入新问题后再发送。引用会跟随这轮问题保存，点击来源可回看原文。
+
 还支持自由讨论、辩论、专家身份、任务委派和分轮验收。点击左侧员工可设置思考强度。用量与缓存数据取决于命令行返回的信息，缺失不代表零消耗。
+
+## 工作模式（1.1.0）
+
+1. 点击输入框上方的「工作模式」。做图、写文档可留空使用本场创作目录。要直接修改项目，先备份，再选择可信的项目文件夹。
+2. 按需勾选「允许 GPT 联网查询」，点击「授权并开启」。随后在原输入框发任务即可。可只问一位，也可同时交给两位。同一目录的任务依次执行。
+3. 点击目录栏可调整设置。授权保存在本机，刷新、重启后回到这场会议仍然有效。新会议需要独立授权。点击「关闭」会撤销本场授权，停止进行中的工作并取消排队任务，已经写入的文件会保留。
+
+首次使用 GPT 请完成本机 Codex Windows 沙箱设置。Gemini 使用文件编辑模式，部分命令可能需要交互授权。
+
+执行后先看「本机核对」，再打开文件核实效果。文件变化统计排除 Git 元数据、依赖及链接，限制 3 万个条目和 30 层目录。大文件按大小和时间戳比较。外部程序同时写入也会计入。
+
+需要推送时，使用本机 Git for Windows 和已登录的 GitHub HTTPS origin，在干净的仓库根目录执行，勾选「为 GitHub 仓库准备推送清单」。仅支持最多 40 个可核对的新增或修改文件，单文件不超过 2 MiB。10 分钟内核对内容、分支并另行确认。推送更新仓库分支，账号头像、发布包和站点部署需要分别处理。
 
 ## 安装桌面版
 

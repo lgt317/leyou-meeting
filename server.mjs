@@ -1,3 +1,4 @@
+import {creationIndex,readCreation,savePng} from './creation.mjs'
 import {existsSync} from 'node:fs'
 const speechReady=()=>['voice-neural.py','voice-in.py','voice-words.txt','voice-out.ps1',
   ...['model.bin','config.json','tokenizer.json'].map(name=>'bin/whisper-small/'+name),
@@ -5,6 +6,7 @@ const speechReady=()=>['voice-neural.py','voice-in.py','voice-words.txt','voice-
     'phone-zh.fst','date-zh.fst','number-zh.fst'].map(name=>'bin/kokoro-int8-multi-lang-v1_1/'+name)]
   .every(f=>existsSync(new URL('./voice-v1/'+f,import.meta.url)))
 import http from 'node:http'
+import {projectService,pickDirectory} from './project.mjs'
 import {readFile,mkdtemp,rmdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
@@ -26,7 +28,7 @@ import {createMeter,readQuota} from './meter.mjs'
 
 const port=17846
 const host='127.0.0.1'
-const appId='leyou-meeting-v100'
+const appId='leyou-meeting-v110'
 const types={'/':'text/html','/app.mjs':'text/javascript','/meeting.mjs':'text/javascript','/tasks.mjs':'text/javascript','/style.css':'text/css','/table.svg':'image/svg+xml','/mark.svg':'image/svg+xml'}
 types['/voice.mjs']='text/javascript'
 types['/call.mjs']='text/javascript'
@@ -41,6 +43,7 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
   const measure=createMeter(quota)
   const voice=createVoiceService()
   const token=randomUUID()
+  const projects=projectService(sessionDir)
   const active=new Map()
   const jobs=chatJobs(chats)
   const workspace=workspaceResolver(workspaceRoot,join(sessionDir,'workspaces'))
@@ -63,7 +66,7 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
         const file=new URL('./web/'+(req.url==='/'?'index.html':req.url.slice(1)),import.meta.url)
         const raw=await readFile(file,'utf8')
         const page=req.url==='/'?raw.replace('__TOKEN__',token).replace('__SPEECH__',speechReady()?'1':'0').replace('__ROOM_MODE__',background?'background':'window')
-          .replace('__MODEL_PICKER__','1').replace('__CONTINUITY__','1').replace('__GPT_PROFILE__',encodeURIComponent(JSON.stringify(gptProfile))):raw
+          .replace('__MODEL_PICKER__','1').replace('__PROJECT__','2').replace('__CONTINUITY__','1').replace('__GPT_PROFILE__',encodeURIComponent(JSON.stringify(gptProfile))):raw
         return send(200,page,types[req.url])
       }
       if(req.method==='GET' && req.url==='/ping') return send(200,{app:appId})
@@ -79,7 +82,7 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
         const {meetings,skipped}=await scanRecords(workspaceRoot)
         return send(200,{meetings:meetings.map(({parts,...summary})=>summary),skipped})
       }
-      if(req.method!=='POST'||!['/speak','/evaluate','/delegate','/workspace','/stop','/forget','/archive','/restore','/chat-list','/chat-prepare','/chat-step','/chat-drop','/pictures','/picture','/documents','/document','/voice-read','/voice-input','/voice-warm','/call-warm','/quota-result','/quota-current'].includes(req.url)) return send(404,{error:'页面不存在。'})
+      if(req.method!=='POST'||!['/creation','/project-push','/project-folder','/work-mode','/speak','/evaluate','/delegate','/workspace','/stop','/forget','/archive','/restore','/chat-list','/chat-prepare','/chat-step','/chat-drop','/pictures','/picture','/documents','/document','/voice-read','/voice-input','/voice-warm','/call-warm','/quota-result','/quota-current'].includes(req.url)) return send(404,{error:'页面不存在。'})
       if(req.headers.origin!==origin||req.headers['content-type']!=='application/json') return send(403,{error:'不支持的请求。'})
       if((req.url.startsWith('/voice-')||req.url==='/call-warm')&&!speechReady())
         return send(409,{error:'请按 docs/VOICE.md 配置本地语音。'})
@@ -99,13 +102,25 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
         length+=chunk.length
         if(req.url==='/voice-input'){
           if(length>3840100)return send(413,{error:'录音最长 90 秒。'})
-        }else if(req.url==='/pictures'||req.url==='/documents'){
+        }else if(req.url==='/pictures'||req.url==='/documents'||req.url==='/creation'){
           if(length>23*1024*1024)return send(413,{error:'附件总大小不能超过 16 MB。'})
         }else if(length>(req.url==='/archive'?16*1024*1024:500000)) return send(413,{error:req.url==='/archive'?'当天记录过长，请手动导出纪要。':'请精简会议资料。'})
         buf.push(chunk)
       }
       let body
       try {body=JSON.parse(Buffer.concat(buf).toString())} catch {}
+      if(req.url==='/project-push'){
+        if(!validId(body?.token)||body.confirm!==true)return send(400,{error:'请核对推送清单并确认。'})
+        writing++
+        try{return send(200,await projects.push(body.token))}
+        catch(e){return send(409,{error:e.message})}
+        finally{writing--}
+      }
+      if(req.url==='/project-folder'){
+        try{return send(200,await pickDirectory())}catch{return send(400,{error:'无法打开文件夹选择器，请直接粘贴路径。'})}
+      }
+      if(body?.project!==undefined&&(req.url!=='/speak'||!validId(body.project)||!validId(body.meetingId)||body.ticket!==undefined||
+         body.review!==false||body.call||body.exchange||body.organize||body.creation||!body.created))return send(400,{error:'工作模式只支持本场直接发出的任务。'})
       if(req.url==='/quota-current'){
         if(!['codex','gemini','claude'].includes(body?.group))return send(400,{error:'额度分组无效。'})
         return send(200,{balance:await measure.balance(body.group,body.force===true)})
@@ -132,6 +147,25 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
       if(space!==undefined&&(!validId(space?.id)||typeof space.later!=='boolean'||
           (body.meetingId!==undefined&&body.meetingId!==space.id)))
         return send(400,{error:'会议工作区编号无效。'})
+      if(req.url==='/work-mode'){
+        writing++
+        try{
+          return send(200,await projects.mode(body||{},()=>workspace(created,space)))
+        }catch(e){return send(400,{error:e.code?'无法保存或读取工作目录，请检查路径和本机权限。':e.message})}
+        finally{writing--}
+      }
+      if(req.url==='/creation'){
+        if(!validId(body?.meetingId)||!ids.includes(body.id)||!body.created)return send(400,{error:'成果所属的会议无效。'})
+        writing++
+        try{
+          const dir=await workspace(created,space)
+          if(body.png!==undefined)return send(200,{name:await savePng(dir,body,body.name,body.png)})
+          if(Array.isArray(body.rounds)&&body.rounds.length<=1000)return send(200,await creationIndex(dir,body))
+          const bytes=await readCreation(dir,body,body.name)
+          return send(200,bytes,body.name.endsWith('.png')?'image/png':body.name.endsWith('.svg')?'image/svg+xml':'application/octet-stream')
+        }catch(e){return send(400,{error:e.code?'无法读取或保存作品，请检查会议目录。':e.message})}
+        finally{writing--}
+      }
       if(req.url==='/documents'||req.url==='/document'){
         if(!validId(body?.meetingId))return send(400,{error:'文档所属的会议无效。'})
         writing++
@@ -261,6 +295,11 @@ export function createRoom({runner=runAgent,quota=runner===runAgent?readQuota:nu
           try{material=withDocuments(brief,await readDocuments(cwd,body.documentMeeting,body.documents))}
           catch(e){return send(400,{error:e.message})}
           if(control.signal.aborted)return
+        }
+        if(body.project){
+          const reply=await projects.runWork(body,material,pictures,cwd,control,(prompt,root,access)=>
+            metered('speak',()=>runner(id,prompt,control.signal,settings,root,undefined,false,pictures,access)))
+          return send(200,reply)
         }
         const session=meetingId&&conversation(sessionDir,meetingId,id)
         const profile=sessionProfile(id,settings,cwd)

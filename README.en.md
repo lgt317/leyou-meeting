@@ -1,10 +1,10 @@
 ![Leyou Meeting · Host a discussion with GPT and Gemini](docs/images/cover.png)
 
 <p align="center">
-  <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/leyou-meeting-1.0.0-windows-x64.zip"><img src="docs/images/download-en.png" width="270" alt="Download Leyou Meeting v1.0.0 for Windows x64"></a>
+  <a href="https://github.com/lgt317/leyou-meeting/releases/latest"><img src="docs/images/download-en.png" width="270" alt="Download Leyou Meeting for Windows x64"></a>
 </p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest">Latest release</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256</a> · <a href="README.md">简体中文</a>
+  <a href="#quick-start">Quick start</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest">Latest release</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="README.md">简体中文</a>
 </p>
 
 **Leyou Meeting** brings Codex CLI and Antigravity CLI to the same table on Windows. Ask GPT and Gemini for independent answers, work through a proposal with one, then invite the other to challenge it. You decide what goes into the minutes.
@@ -39,6 +39,16 @@ npm start
 Open `http://127.0.0.1:17846/`. Use Ctrl+C to stop the server. Run `npm run login:gpt` or `npm run login:gemini` if needed. Start a question with “GPT,” or “Gemini,” to invite a single participant. Later turns can share earlier public replies.
 
 **Optional components.** Images and TXT, Markdown and CSV attachments work without Python. For Office files and text PDFs, create a Python 3.12 virtual environment named `.venv` in the application directory and use its interpreter to install `requirements-docs.txt`. See [voice setup](docs/VOICE.md) for local transcription and speech synthesis. Restart the service after configuration.
+
+Select text in a message and choose 添加到对话 to quote it. You can collect several passages before sending a follow-up. Use the source label on a sent quote to return to the original message.
+
+## Work mode (1.1.0)
+
+Choose 工作模式. Leave the path blank for the meeting’s own output folder or back up your project and select its trusted folder. Choose whether GPT can use network tools and click 授权并开启. Send tasks to either or both agents in the usual chat box. Tasks that write to the same folder run in sequence. Gemini uses edit mode.
+
+The grant stays on this device for this meeting across reloads and restarts. New meetings start with work mode off. Click the folder to change settings. Click 关闭 to revoke access and stop pending and active work. Existing edits remain on disk.
+
+The local file comparison excludes dependencies and Git metadata. To publish changes from a clean GitHub HTTPS repository, request a push review and confirm the files and branch separately within ten minutes. A push does not create a release.
 
 ## Privacy
 

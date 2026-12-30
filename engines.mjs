@@ -124,7 +124,8 @@ export function agyCatalog(){
 
 export const validId=value=>typeof value==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
 
-export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pictures=[]) {
+export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pictures=[],project=null) {
+  if(project&&(threadId||ephemeral||!cwd||typeof project.online!=='boolean'||(id!=='codex'&&project.online)))throw new Error('项目执行权限无效。')
   const selected=seatSettings(id,settings)
   if(!selected) throw new Error('请检查员工和思考设置。')
   if(threadId!==undefined&&!validId(threadId))throw new Error('会话编号无效。')
@@ -136,9 +137,11 @@ export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pict
     // so a desktop preference cannot override the choice in this meeting.
     return {
       args:['exec',...(gptProfile.id?['--model',gptProfile.id]:[]),'--effort',effort,...(threadId?[]:['--service-tier',selected.fast?'fast':'default']),
-        ...(ephemeral?['--ephemeral','--ignore-user-config']:cwd?['--cd',cwd,'--trust']:[]),'--sandbox','read-only','--skip-git-repo-check',
+        ...(project?['--ephemeral','--ignore-user-config','--cd',cwd]:ephemeral?['--ephemeral','--ignore-user-config']:cwd?['--cd',cwd,'--trust']:[]),
+        '--sandbox',project?'workspace-write':'read-only','--skip-git-repo-check',
+        ...(project?['-c','windows.sandbox="elevated"','-c','sandbox_workspace_write.network_access='+project.online]:[]),
         ...(threadId?[]:['--no-read-memories',...(effort==='ultra'?[]:['--no-subagents'])]),
-        ...(!threadId?attachments:[]),'--web-search','disabled','--json',...(threadId?['resume',...attachments,threadId]:[]),'-'],
+        ...(!threadId?attachments:[]),'--web-search',project?.online?'live':'disabled','--json',...(threadId?['resume',...attachments,threadId]:[]),'-'],
       input:prompt+'\n'
     }
   }
@@ -148,9 +151,9 @@ export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pict
   if(cwd){
     const parent=dirname(cwd)
     const timed=/[\\/]\d{4}-\d{2}-\d{2}[\\/]\d\d-\d\d-\d\d(?:-\d+)?$/.test(cwd)
-    args.push('--settings',JSON.stringify({trustedWorkspaces:ephemeral?[cwd]:timed?[dirname(parent),parent,cwd]:[parent,cwd]}))
+    args.push('--settings',JSON.stringify({trustedWorkspaces:project||ephemeral?[cwd]:timed?[dirname(parent),parent,cwd]:[parent,cwd]}))
   }
-  return {args:[...args,'--input-format','stream-json','--output-format','stream-json','--mode','plan','--disable-slash-commands','--sandbox','--print-timeout','300s'],
+  return {args:[...args,'--input-format','stream-json','--output-format','stream-json','--mode',project?'accept-edits':'plan','--disable-slash-commands','--sandbox','--print-timeout','300s'],
     input:JSON.stringify({event:'user',message:{content:prompt}})+'\n'}
 }
 
@@ -217,11 +220,11 @@ function stopProcess(child) {
   } else child.kill()
 }
 
-export async function runAgent(id,prompt,signal,settings,cwd,threadId,ephemeral=false,pictures=[]) {
+export async function runAgent(id,prompt,signal,settings,cwd,threadId,ephemeral=false,pictures=[],project=null) {
   const file=await findAgent(id)
   if (!file) throw new Error('未找到 '+names[id]+' 使用的命令行，请先接入或手动传话。')
   cwd??=await prepareWorkspace()
-  const spec=requestSpec(id,prompt,settings,cwd,threadId,ephemeral,pictures)
+  const spec=requestSpec(id,prompt,settings,cwd,threadId,ephemeral,pictures,project)
   return new Promise((resolve,reject)=>{
       if(signal.aborted) return reject(new Error('本次发言已停止。'))
       const env=agentEnv(id)

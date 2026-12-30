@@ -30,7 +30,7 @@ function New-RoomZip([string]$folder, [string]$file) {
 # Never include the entire working tree, local data, virtual environments or downloaded models.
 $files = @(
     'archive.mjs','codex-chats.mjs','documents.mjs','engines.mjs','local-agy.mjs','login.mjs',
-    'meter.mjs','pictures.mjs','python-path.mjs','recovery.mjs','server.mjs','sessions.mjs',
+    'meter.mjs','project.mjs','creation.mjs','pictures.mjs','python-path.mjs','recovery.mjs','server.mjs','sessions.mjs',
     'voice.mjs','workspace.mjs','extract-document.py','requirements-docs.txt','requirements-voice.txt',
     'web/app.mjs','web/balances.mjs','web/call-mic.js','web/call.mjs','web/discussion.mjs',
     'web/index.html','web/library.mjs','web/mark.svg','web/meeting.mjs','web/meter-view.mjs',
