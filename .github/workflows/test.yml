@@ -13,4 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # The default Windows TEMP may contain an 8.3 alias (RUNNER~1).
+      # Use the runner's per-job directory so workspace paths match realpath.
       - run: npm test
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
