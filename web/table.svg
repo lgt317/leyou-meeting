@@ -1,0 +1,101 @@
+<svg viewBox="0 -28 480 280" xmlns="http://www.w3.org/2000/svg" aria-labelledby="scene-title">
+<title id="scene-title">乐游会议室 · 小乐 主持，01 GPT 和 02 Gemini 参会</title>
+<defs>
+ <linearGradient id="wood" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#fff3d9"/><stop offset="1" stop-color="#efcc9e"/></linearGradient>
+ <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d8ad77"/><stop offset="1" stop-color="#b98757"/></linearGradient>
+ <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#498772"/><stop offset="1" stop-color="#2e6054"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#28534e"/><stop offset="1" stop-color="#153e38"/></linearGradient>
+ <linearGradient id="jade" x2=".65" y2="1"><stop stop-color="#cee9d6"/><stop offset="1" stop-color="#75b799"/></linearGradient>
+ <linearGradient id="sun" x2=".5" y2="1"><stop stop-color="#ffdfad"/><stop offset="1" stop-color="#f89c6d"/></linearGradient>
+ <g id="antenna" stroke="#203f3b" stroke-width="2.4">
+  <path d="M0 0V-16"/>
+  <circle cy="-17" r="5.4"/>
+  <circle cx="-1.4" cy="-18.7" r="1.5" fill="#fffbea" stroke="none"/>
+ </g>
+ <g id="body" stroke="#203f3b" stroke-width="2.4">
+  <rect x="94" y="104" width="72" height="64" rx="26" fill="#3a615b"/>
+  <path d="M103 151Q101 111 131 109H150Q175 109 177 149Z"/>
+  <path d="M123 116Q142 134 162 114" fill="#3a615b"/>
+ </g>
+ <g id="arms" stroke="#203f3b" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+  <path d="M153 112C169 105 181 111 186 123Q191 136 179 136Q172 136 169 130L158 124Z"/>
+  <path d="M168 129Q173 121 185 121" fill="none" stroke-width="1.9"/>
+  <path d="M124 112C112 108 102 116 98 129C94 142 100 150 113 153Q125 156 139 156C153 156 153 138 140 137L120 134Q133 119 124 112Z"/>
+  <path d="M120 134L112 133M130 136Q123 144 127 155" fill="none" stroke-width="2"/>
+  <path d="M104 131Q105 125 111 120M134 141L139 142M176 126L179 125" fill="none" stroke="#fff" opacity=".68"/>
+ </g>
+ <g id="guest" stroke="#203f3b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+  <rect x="-38" y="-24" width="80" height="63" rx="24"/><rect x="-22" y="-10" width="60" height="36" rx="16" fill="url(#glass)"/>
+ <rect x="-43" y="-1" width="11" height="21" rx="5"/>
+  <path d="M-28 -7Q-24 -16 -13 -16H-5" fill="none" stroke="#fff" opacity=".8"/>
+  <path d="M-14 15h4m36 0h4" stroke="#ffcc9e" opacity=".86" stroke-width="2.6"/>
+ <path d="M-4 3V11M21 3V11" stroke="#ffffea" stroke-width="5.3"/>
+ <path d="M4 14Q8 18 12 14" fill="none" stroke="#fceecb" stroke-width="1.9"/>
+ </g>
+ <path id="spark" d="M-8 0Q0 -1 0 -10Q1 0 8 0Q0 1 0 10Q-1 0 -8 0" fill="#e59c56"/>
+</defs>
+<ellipse cx="240" cy="198" rx="185" ry="34" fill="#ede9dd"/>
+<ellipse cx="240" cy="209" rx="134" ry="21" fill="#ded8c6"/>
+<path d="M90 172Q32 133 94 90M385 90Q447 133 390 172M148 78Q240 20 332 78" fill="none" stroke="#cbd8c9" stroke-linecap="round" stroke-dasharray="1 7" stroke-width="2.4"/>
+<use href="#spark" x="49" y="101"/><use href="#spark" x="429" y="55"/><use href="#spark" x="240" y="5"/>
+<use href="#body" fill="url(#jade)"/>
+<use href="#body" transform="translate(480 0) scale(-1 1)" fill="url(#sun)"/>
+<g font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" stroke-linejoin="round">
+ <g aria-label="01 GPT">
+  <path d="M98 -20H170a19 19 0 0 1 0 38h-20l-10 10-2-10H98a19 19 0 0 1 0-38Z" stroke="#2e6052" stroke-width="2.2" fill="#f5fcf6"/>
+  <circle cx="99" cy="-1" r="14.5" fill="#abe3c9"/>
+  <text fill="#194e41"><tspan x="99" y="5" font-size="16">01</tspan><tspan x="149" y="6.5" font-size="21">GPT</tspan></text>
+ </g>
+ <g aria-label="02 Gemini">
+  <path d="M295 -20H390a19 19 0 0 1 0 38h-44l-3 10-10-10h-38a19 19 0 0 1 0-38Z" stroke="#87522c" stroke-width="2.2" fill="#fff9ef"/>
+  <circle cx="296" cy="-1" r="14.5" fill="#ffd39e"/>
+  <text fill="#754221"><tspan x="296" y="5" font-size="16">02</tspan><tspan x="357" y="6.5" font-size="21">Gemini</tspan></text>
+ </g>
+</g>
+<g stroke="#26443d" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M223 33H257Q272 33 272 48V50Q272 65 257 65H240L229 74L230 65H223Q208 65 208 50V48Q208 33 223 33Z" fill="#fffdf9"/>
+ <path d="M224 49h.1m16 0h.1m16 0h.1" stroke="#347567" stroke-width="6.5"/>
+ <path d="M81 165C83 95 395 95 399 165V176C391 245 90 245 81 176Z" fill="url(#rim)"/>
+ <ellipse cx="240" cy="167" rx="159" ry="50" fill="url(#wood)"/>
+ <path d="M125 138Q224 108 351 139" stroke="#fffdfa" stroke-width="3" opacity=".78" fill="none"/>
+ <g fill="#b17644" opacity=".18" stroke="none">
+  <ellipse cx="125" cy="154" rx="26" ry="6"/>
+  <ellipse cx="355" cy="154" rx="26" ry="6"/>
+  <ellipse cx="179" cy="135" rx="11" ry="4"/>
+  <ellipse cx="301" cy="135" rx="11" ry="4"/>
+  <ellipse cx="330" cy="188" rx="17" ry="4"/>
+  <path d="M153 186L188 172L193 175L161 186Z"/>
+ </g>
+ <g stroke-width="1.6" transform="rotate(-10 182 148)"><path d="M154 161L173 134H216L201 161Z" fill="#fffef8"/><path d="M177 141H203M172 147H194M167 153H181" stroke="#8a9c90"/></g>
+ <g stroke-width="1.6" transform="rotate(11 291 149)"><path d="M273 159L259 134H301L318 159Z" fill="#fffef8"/><path d="M273 141H294M278 147H302M283 153H294" stroke="#8a9c90"/></g>
+ <use href="#arms" fill="url(#jade)"/>
+ <use href="#arms" transform="translate(480 0) scale(-1 1)" fill="url(#sun)"/>
+ <g id="robot-01" transform="translate(138 81) rotate(-8)" fill="url(#jade)">
+  <use href="#antenna" x="2" y="-23"/>
+  <use href="#guest"/>
+ </g>
+ <g id="robot-02" transform="translate(343 81) scale(-1 1) rotate(-6)" fill="url(#sun)">
+  <use href="#antenna" transform="translate(-14 -22) rotate(-18)"/>
+  <use href="#antenna" transform="translate(18 -22) rotate(18)"/>
+  <use href="#guest"/>
+ </g>
+ <g transform="translate(152 183) rotate(-19)" stroke-width="1.6">
+  <path d="M0 0L8 -3H38Q41 -3 41 0Q41 3 38 3H8Z" fill="#f5a258"/>
+  <path d="M0 0L8 -3V3Z" fill="#fff1ca"/>
+  <path d="M34 -3V3"/>
+ </g>
+ <path d="M338 173C354 170 353 185 338 182" stroke-width="3" fill="none"/>
+ <path d="M317 170L319 186Q328 192 338 186L340 170" fill="#f8fff5"/><ellipse cx="328.5" cy="170" rx="11.5" ry="4.7" fill="#965a36"/>
+ <path d="M323 170q4-2 8-1" stroke="#f7c990" stroke-width="1.5" fill="none"/>
+ <path d="M181 221Q183 183 222 178H258Q293 183 299 221" fill="#e78b5e"/>
+ <path d="M224 164V182Q239 193 256 182V164" fill="#f4bb86"/>
+ <ellipse cx="240" cy="151" rx="36" ry="32" fill="#ffcc9f"/>
+ <path d="M205 159Q188 137 202 123Q192 118 198 110Q206 117 217 108C237 92 272 105 274 118Q293 129 276 158L270 154Q266 176 239 175Q213 176 210 155Z" fill="#18191b" stroke="#101113"/>
+ <path d="M216 122Q225 111 237 112M247 111L253 113" fill="none" stroke="#444548" stroke-width="3.3"/>
+ <rect x="183" y="202" width="114" height="43" rx="20" fill="url(#seat)"/>
+ <path d="M194 217Q198 209 207 209H273Q283 209 286 217" fill="none" stroke="#88b79a" stroke-width="2.3"/>
+ <path d="M199 226h.1M281 226h.1" stroke="#f2d391" stroke-width="4.2"/>
+ <text x="241.5" y="234" text-anchor="middle" font-family="Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="3" stroke="none" fill="#ffe6ad">CEO</text>
+</g>
+<g fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M78 48L71 41M71 60L59 57" stroke="#62a88c"/><path d="M407 99L415 93M412 109L425 107" stroke="#eb9563"/></g>
+</svg>

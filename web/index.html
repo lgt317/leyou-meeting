@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN" data-speech="__SPEECH__">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="leyou-meeting" content="__TOKEN__">
+<meta name="room-mode" content="__ROOM_MODE__">
+<meta name="model-picker" content="__MODEL_PICKER__">
+<meta name="continuity" content="__CONTINUITY__">
+<meta name="gpt-profile" content="__GPT_PROFILE__">
+<link rel="icon" href="/mark.svg"><title>乐游会议室 · Leyou Meeting</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside id="rail">
+  <button class="brand" data-action="home" title="返回首页" aria-label="乐游会议室，返回首页"><img src="/mark.svg" width="42" height="42" alt=""><b>乐游会议室</b></button>
+  <button class="new" data-action="new" title="新建独立会议，同日后续会议自动创建时间子目录"><i data-icon="plus"></i>新建会议</button>
+  <div class="libraryLinks">
+    <button data-library="search" title="全局搜索 (Ctrl + K)"><i data-icon="lens"></i>全局搜索</button>
+    <button data-library="stars" aria-label="星标收藏夹" title="跨会议查看星标收藏夹"><i data-icon="star"></i>星标收藏</button>
+  </div>
+  <div class="railLabel"><span>最近会议</span><button class="restoreLink" data-action="restore" title="扫描本机会议存档"><i data-icon="history"></i>从本机恢复</button></div>
+  <nav id="history" aria-label="最近会议"></nav>
+  <section class="members">
+    <div class="railLabel"><span>参会成员 · 3</span><button class="restoreLink" id="usageButton" data-action="usage" title="查看本场用量与逐轮明细" aria-haspopup="dialog"><i data-icon="meter"></i>用量统计</button><button id="refreshQuota" data-action="refreshQuota" aria-label="刷新剩余额度" title="刷新剩余额度和重置时间" disabled><i data-icon="refresh"></i></button></div>
+    <div class="person"><span class="face me"><i data-icon="host"></i></span><b>小乐</b><em>主持人</em></div>
+    <button class="person employee" data-action="settings" data-seat="codex" aria-haspopup="dialog" title="设置 GPT 的思考强度和快速模式">
+      <span class="face codex">01</span><b>GPT</b><em id="s-codex">检测中</em>
+      <span class="prefLine"><span id="effort-codex"></span><i data-icon="chevron"></i></span>
+      <span class="balance" id="balance-codex" aria-live="polite"></span>
+    </button>
+    <button class="person employee" data-action="settings" data-seat="agy" aria-haspopup="dialog" title="设置二号员工的模型和思考强度">
+      <span class="face agy">02</span><b>Gemini</b><em id="s-agy">检测中</em>
+      <span class="prefLine"><span id="effort-agy"></span><i data-icon="chevron"></i></span>
+      <span class="balance" id="balance-agy" aria-live="polite"></span>
+    </button>
+  </section>
+  <div class="railTools">
+    <button class="setup" data-action="connect"><i data-icon="settings"></i>接入与使用说明</button>
+    <button class="setup exitRoom" data-action="exit" aria-haspopup="dialog" title="确认后关闭窗口并停止本机服务。只关窗口请点右上角 ×"><i data-icon="power"></i>退出</button>
+  </div>
+</aside>
+<button class="veil" aria-label="关闭侧栏" data-action="menu"></button>
+<main>
+  <header>
+    <button aria-label="切换侧栏" class="bare" data-action="menu"><i data-icon="sidebar"></i></button>
+    <button class="plain" id="outlineButton" data-library="outline" title="会议大纲" aria-label="会议大纲" hidden><i data-icon="outline"></i><span>大纲</span></button>
+    <h1 id="title">新会议</h1>
+    <button aria-label="会议设置" title="修改名称或删除会议" class="bare" data-action="rename"><i data-icon="edit"></i></button>
+    <div class="space"></div>
+    <button class="link" id="diskRecord" data-action="archive" aria-live="polite" hidden></button>
+    <button class="plain" id="callStart" aria-label="语音通话" title="语音通话" aria-haspopup="dialog"><i data-icon="phone"></i><span>通话</span></button>
+    <button class="plain" id="voiceSettings" aria-label="语音设置" aria-haspopup="dialog" title="语音设置"><i data-icon="volume"></i><span>语音</span></button>
+    <button class="plain" id="delegate" data-action="delegate" aria-label="委派任务" title="委派任务" aria-haspopup="dialog"><i data-icon="delegate"></i><span>委派任务</span></button>
+    <button class="plain" data-action="context" aria-label="会议资料" title="会议资料"><i data-icon="file"></i><span>会议资料</span><b id="ctxMark"></b></button>
+    <button class="plain" id="starFilter" data-action="filterStars" aria-label="只看星标" aria-pressed="false" hidden><i data-icon="star"></i><span>只看星标</span><b></b></button>
+    <button class="plain" id="batchRounds" data-action="batchRounds" aria-label="批量整理" title="批量整理对话" aria-haspopup="dialog" hidden><i data-icon="checklist"></i><span>批量整理</span></button>
+    <button class="plain" data-action="export" aria-label="导出纪要" title="导出纪要"><i data-icon="download"></i><span>导出纪要</span></button>
+  </header>
+  <section id="scroll">
+    <div id="origin" hidden></div>
+    <div id="welcome">
+      <img src="/table.svg" alt="主持人 小乐 坐在 CEO 席位，左边是单天线的 01 GPT，右边是双天线的 02 Gemini">
+      <h2>今天，聊点什么？</h2>
+      <p>小乐 主持，GPT 和 Gemini 各自独立思考。</p>
+      <div class="suggestions">
+        <button data-example="0"><i data-icon="museum"></i>规划周末旅行</button>
+        <button data-example="1"><i data-icon="lens"></i>找出方案盲点</button>
+        <button data-example="2"><i data-icon="fork"></i>比较两个选择</button>
+      </div>
+    </div>
+    <div id="rounds"></div>
+    <div id="noStars" hidden>
+      <i data-icon="star"></i>
+      <h3>还没有标星的讨论</h3>
+      <p>点击每轮右上角的星星，就能在这里找到它。</p>
+      <button class="secondary" data-action="filterStars">查看全部讨论</button>
+    </div>
+  </section>
+  <footer>
+    <section id="callBar" aria-label="语音通话" hidden>
+      <div class="callTop">
+        <span class="callSignal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <div><strong id="callStatus" role="status"></strong><small id="callTip"></small></div>
+        <time id="callTime">00:00</time>
+      </div>
+      <div id="callCaption"></div>
+      <div class="callActions">
+        <select aria-label="未点名时提问对象" id="callTarget"></select>
+        <button id="callFloor" hidden></button>
+        <button id="callMute" aria-pressed="false"></button>
+        <button id="callEnd"><i data-icon="phone"></i>挂断</button>
+      </div>
+    </section>
+    <div id="discussionBar">
+    <div id="sessionTools" role="group" aria-label="讨论方式">
+      <button data-action="free" title="两位轮流讨论"><i data-icon="chat"></i>自由讨论</button>
+      <button data-action="debate" title="设置双方立场并辩论"><i data-icon="swap"></i>辩论模式</button>
+      <button data-action="experts"><i data-icon="group"></i>专家身份</button>
+    </div>
+    <div id="workflow" role="group" aria-label="会议工具" hidden>
+      <button data-action="organize"><i data-icon="notes"></i>整理纪要</button>
+      <i data-icon="chevron"></i>
+      <button data-action="assess"><i data-icon="lens"></i>邀请二号评审</button>
+      <i data-icon="chevron"></i>
+      <button data-action="compare"><i data-icon="compare"></i>交叉印证</button>
+      <small id="flowHint"></small>
+    </div>
+    </div>
+    <section id="programBar" aria-label="自动讨论控制" hidden>
+      <div class="programHead"><div><b id="programName"></b><small id="programProgress" role="status"></small></div>
+        <button data-action="pauseProgram" class="secondary">暂停</button>
+        <button data-action="endProgram" class="secondary">结束</button>
+      </div>
+      <div class="programNote"><input id="interjection" maxlength="500" placeholder="随时插话或纠正方向，下一位发言时生效…" aria-label="主持人插话">
+        <button data-action="interject" class="primary">插话</button></div>
+      <small id="programHint"></small>
+    </section>
+    <div id="voiceBar" hidden>
+      <span id="voiceStatus" role="status"></span>
+      <span id="micTime"></span>
+      <div class="space"></div>
+      <button id="voicePause" class="link" hidden>暂停</button>
+      <button id="micFinish" class="small" hidden>完成</button>
+      <button id="voiceStop" class="link">停止</button>
+    </div>
+    <div class="composer">
+      <input type="file" id="imagePicker" accept="image/png,image/jpeg,image/webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" multiple hidden>
+      <div class="pictureStrip" id="draftImages" aria-label="待发送附件" hidden></div>
+      <textarea rows="2" id="draft" maxlength="6000" aria-label="提出议题" aria-describedby="hint" placeholder="说说你的想法，或用「GPT，」「Gemini，」开头点名…"></textarea>
+      <div class="controls">
+        <button id="addPicture" type="button" data-action="addPicture" title="添加图片或文件，支持 Word、Excel、PDF、PPT、TXT、Markdown 和 CSV，也可拖入或粘贴" aria-label="添加图片或文件"><i data-icon="plus"></i></button>
+        <button id="mic" type="button" title="本机语音输入，按住说话或点一下开始" aria-label="语音输入" aria-pressed="false"><i data-icon="mic"></i></button>
+        <div id="modes" aria-label="发言方式">
+          <button data-mode="both"><i data-icon="group"></i>同时发言</button>
+          <button data-mode="codex">只问GPT</button>
+          <button data-mode="agy">只问Gemini</button>
+        </div>
+        <button id="send" data-action="send" class="primary" disabled>发起讨论<i data-icon="arrow"></i></button>
+      </div>
+    </div>
+    <div class="help"><span id="hint" role="status"></span><span>Ctrl + Enter 发送</span></div>
+  </footer>
+</main>
+<dialog aria-labelledby="dialog-title"><div class="dhead"><h2 id="dialog-title"></h2><button class="bare" data-action="close" aria-label="关闭窗口"><i data-icon="x"></i></button></div>
+<div id="inside"></div><div id="actions"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="/app.mjs"></script>
+</body></html>

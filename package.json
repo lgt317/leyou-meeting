@@ -1,0 +1,18 @@
+{
+  "name": "leyou-meeting",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local Windows meeting room for a human host, Codex CLI and Antigravity CLI.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs --open",
+    "test": "node --test test.mjs tests/public.test.mjs",
+    "login:gpt": "node login.mjs codex",
+    "login:gemini": "node login.mjs agy",
+    "build:windows": "pwsh.exe -NoProfile -File scripts/build-windows.ps1"
+  }
+}
