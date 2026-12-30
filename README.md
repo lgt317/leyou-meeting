@@ -1,12 +1,27 @@
-# 乐游会议室 · Leyou Meeting
+![乐游会议室 · Leyou Meeting — 你来主持，GPT 和 Gemini 同桌讨论](docs/images/cover.png)
 
-[English](README.en.md) · [语音配置](docs/VOICE.md) · [数据与安全](SECURITY.md) · [更新记录](CHANGELOG.md)
+<p align="center">
+  <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/leyou-meeting-1.0.0-windows-x64.zip"><img src="docs/images/download.png" width="270" alt="下载乐游会议室 v1.0.0 Windows x64 安装包"></a>
+</p>
+<p align="center">
+  <a href="#安装桌面版">安装说明</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/latest">最新版本</a> · <a href="https://github.com/lgt317/leyou-meeting/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 校验</a> · <a href="README.en.md">English</a>
+</p>
 
-你主持，GPT 和 Gemini 分坐两侧。先让他俩独立回答同一个问题，或者和一位聊透，再请另一位找漏洞。把不同意见、最终决定和下一步留在同一场会议里。
+**乐游会议室**让你在一个窗口里指挥两位 AI。让 GPT 起草方案，请 Gemini 挑出漏洞，再让他俩针对分歧各自作答。你来拍板，结论和讨论留在同一份纪要里。
 
-![双栏讨论演示，左边建议改引导，右边建议先看复访](docs/images/discussion.png)
+> **下载前请确认**　Windows 10/11 x64，已安装 Chrome 或 Edge。两位成员分别使用你自己的 Codex CLI 和 Antigravity CLI 账号与额度。v1.0.0 安装包约 41 MB，未签名。
 
-上图与[操作动图](docs/images/demo.gif)均由本地模拟回答生成。界面为简体中文，项目面向 Windows x64，独立于 OpenAI 和 Google。
+## 一场会，三种开法
+
+| 你想做什么 | 怎么开 |
+| --- | --- |
+| 听两份独立意见 | 选「同时发言」，同一个问题，左右两栏对照着看。 |
+| 找出方案盲点 | 先单独和 GPT 讨论，点「整理纪要」→「邀请二号评审」→「交叉印证」。 |
+| 把任务交出去 | 点「委派任务」，让 Gemini 派工，GPT 执行，Gemini 验收。角色可互换，通过就停。 |
+
+![模拟讨论，两位 AI 分别建议优化新手引导和验证用户复访](docs/images/demo.gif)
+
+演示使用模拟回答。[查看高清对照图](docs/images/discussion.png) · [配置本机语音](docs/VOICE.md) · [数据与安全](SECURITY.md) · [更新记录](CHANGELOG.md)
 
 ## 试开一场会
 
@@ -21,7 +36,7 @@
 
 **准备好 Windows 10/11 x64、Chrome 或 Edge，以及已登录的 Codex CLI 和 Antigravity CLI。** 两个席位分别查找 `codex.exe` 和 `agy.exe`。只有桌面客户端时，请确认对应命令行也能使用。可单独使用已接入的席位。
 
-1. 从本项目 GitHub Releases 中选择 `leyou-meeting-1.0.0-windows-x64.zip`。若尚无发布包，可按下节从源码运行。用 PowerShell 的 `Get-FileHash 文件路径 -Algorithm SHA256` 与同版 `SHA256SUMS.txt` 对照。
+1. 打开[正式发布页](https://github.com/lgt317/leyou-meeting/releases/latest)，下载文件名以 `windows-x64.zip` 结尾的安装包。用 PowerShell 的 `Get-FileHash 文件路径 -Algorithm SHA256` 与同版 `SHA256SUMS.txt` 对照。
 2. 解压并运行 `Leyou-Meeting-Setup.exe`，填写主持人昵称。该安装包未做代码签名，请核实来源。安装包带有 Node.js，不含账号、第三方命令行或语音模型。
 3. 从桌面「乐游会议室 (Leyou Meeting)」打开。若未识别二号，在系统托盘右键选择「指定二号命令行」，选中可信的 `agy.exe`。需要时通过托盘分别登录，回到「接入与使用说明」重新检测。
 
@@ -59,6 +74,10 @@ py -3.12 -m venv .venv
 
 ## 开发与发布
 
-[贡献及构建说明](CONTRIBUTING.md) · [第三方说明](THIRD_PARTY_NOTICES.md)
+遇到问题或有新的开会方式？欢迎[提交反馈](https://github.com/lgt317/leyou-meeting/issues)，请先隐去聊天记录、凭据和个人目录。
+
+[贡献及构建说明](CONTRIBUTING.md) · [第三方说明](THIRD_PARTY_NOTICES.md) · [乐游主页](https://github.com/lgt317)
+
+本项目由社区独立开发，与 OpenAI 和 Google 无隶属关系。
 
 ![乐游会议室首页](docs/images/home.png)

@@ -37,7 +37,8 @@ $files = @(
     'web/studio.mjs','web/style.css','web/table.svg','web/tasks.mjs','web/usage.mjs','web/voice.mjs',
     'voice-v1/voice-in.py','voice-v1/voice-neural.py','voice-v1/voice-out.ps1','voice-v1/voice-words.txt',
     'README.md','README.en.md','SECURITY.md','docs/VOICE.md','THIRD_PARTY_NOTICES.md','LICENSE','NOTICE.md',
-    'CONTRIBUTING.md','CHANGELOG.md','docs/images/demo.gif','docs/images/home.png','docs/images/discussion.png'
+    'CONTRIBUTING.md','CHANGELOG.md','docs/images/demo.gif','docs/images/home.png','docs/images/discussion.png',
+    'docs/images/cover.png','docs/images/download.png','docs/images/download-en.png'
 )
 foreach ($relative in $files) { Copy-RuntimeFile (Join-Path $root $relative) $relative }
 Copy-RuntimeFile $NodeExe 'bin\node.exe'
