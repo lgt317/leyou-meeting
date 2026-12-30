@@ -1,6 +1,17 @@
-<svg viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
-<rect width="44" height="44" rx="14" fill="#214d46"/>
-<g transform="translate(22 22)"><path d="M-12 -7Q-14 -10 -10 -13Q0 -19 10 -13Q14 -10 12 -7L6 -1Q0 -6 -6 -1Z" fill="#fac08c"/>
-<path d="M-12 -7Q-14 -10 -10 -13Q0 -19 10 -13Q14 -10 12 -7L6 -1Q0 -6 -6 -1Z" transform="rotate(120)" fill="#d0e8dc"/>
-<path d="M-12 -7Q-14 -10 -10 -13Q0 -19 10 -13Q14 -10 12 -7L6 -1Q0 -6 -6 -1Z" transform="rotate(240)" fill="#85cead"/>
-<circle r="3.2" fill="#fffaf0"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="615 165 320 320">
+  <title>乐游 · 轻跃 2.0</title>
+  <defs>
+    <linearGradient id="badgeBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1446FF"/>
+      <stop offset="52%" stop-color="#6B35F5"/>
+      <stop offset="100%" stop-color="#A824F5"/>
+    </linearGradient>
+  </defs>
+  <rect x="615" y="165" width="320" height="320" rx="74" fill="url(#badgeBgGrad)"/>
+    <g transform="translate(648 196) scale(0.62)">
+      <path d="M 128 354 L 314 118" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round"/>
+      <path d="M 116 62 L 116 154 C 116 224, 164 258, 210 250" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 178 224 Q 199 226 213 207 L 216 240 Z" fill="#FFFFFF"/>
+      <path d="M 149 263 Q 166 269 151 286 L 186 260 Z" fill="#FFFFFF"/>
+    </g>
+</svg>
