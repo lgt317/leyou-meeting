@@ -30,7 +30,7 @@ import {createMeter,readQuota} from './meter.mjs'
 const port=17846
 const host='127.0.0.1'
 const appId='leyou-meeting-v120'
-const types={'/':'text/html','/app.mjs':'text/javascript','/meeting.mjs':'text/javascript','/tasks.mjs':'text/javascript','/style.css':'text/css','/table.svg':'image/svg+xml','/mark.svg':'image/svg+xml'}
+const types={'/':'text/html','/app.mjs':'text/javascript','/meeting.mjs':'text/javascript','/tasks.mjs':'text/javascript','/style.css':'text/css','/table.svg':'image/svg+xml','/mark.svg':'image/svg+xml','/favicon.svg':'image/svg+xml'}
 types['/voice.mjs']='text/javascript'
 types['/call.mjs']='text/javascript'
 types['/call-mic.js']='text/javascript'

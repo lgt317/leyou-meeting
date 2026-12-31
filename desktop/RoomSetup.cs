@@ -66,9 +66,19 @@ sealed class RoomSetup:Form {
         dynamic l=shell.CreateShortcut(path);
         if(File.Exists(path)&&!string.Equals((string)l.TargetPath,exe,StringComparison.OrdinalIgnoreCase))
             throw new IOException("桌面已有其他同名快捷方式，请先将它改名。");
-        l.TargetPath=exe;l.WorkingDirectory=Path.GetDirectoryName(exe);l.IconLocation=exe+",0";l.Description=App;l.Save();
+        l.TargetPath=exe;l.WorkingDirectory=Path.GetDirectoryName(exe);l.IconLocation=Path.Combine(Path.GetDirectoryName(exe),"desktop","leyou-v120.ico")+",0";l.Description=App;l.Save();
     }
     readonly Color green=Color.FromArgb(18,103,85),ink=Color.FromArgb(26,65,58),dim=Color.FromArgb(73,105,96);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern uint PrivateExtractIcons(string file,int index,int width,int height,out IntPtr handle,IntPtr id,uint count,uint flags);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+    static Icon BrandIcon(int pixels){
+        IntPtr h;
+        if(PrivateExtractIcons(Application.ExecutablePath,0,pixels,pixels,out h,IntPtr.Zero,1,0)!=1 || h==IntPtr.Zero)
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        try { using(var icon=Icon.FromHandle(h)) return (Icon)icon.Clone(); }
+        finally { DestroyIcon(h); }
+    }
     readonly float scale;
     bool busy=false;
     int P(int n){return (int)Math.Round(scale*n);}
@@ -95,12 +105,13 @@ sealed class RoomSetup:Form {
     }
     RoomSetup(){
         bool updating=File.Exists(main);
-        Text="安装乐游会议室";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="安装乐游会议室";Icon=BrandIcon(SystemInformation.IconSize.Width);
         AutoScaleMode=AutoScaleMode.None;Font=new Font("Microsoft YaHei UI",10);
         using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
         StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
         MinimizeBox=true;MaximizeBox=false;ClientSize=new Size(P(512),P(416));BackColor=Color.FromArgb(247,249,245);ForeColor=ink;
-        Put(new PictureBox{Image=Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},27,24,42,42);
+        using(var mark=BrandIcon(P(42)))
+            Put(new PictureBox{Image=mark.ToBitmap(),SizeMode=PictureBoxSizeMode.CenterImage},27,24,42,42);
         Put(new Label{Text=App,Font=new Font(Font.FontFamily,18,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft},80,22,383,47);
         Put(new Label{Text="主持人昵称",Font=new Font(Font,FontStyle.Bold)},27,94,112,28);
         var name=Put(new TextBox{Text="小乐",MaxLength=8,Font=new Font(Font.FontFamily,12)},144,89,205,35);

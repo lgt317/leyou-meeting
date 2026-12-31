@@ -33,7 +33,7 @@ $files = @(
     'meter.mjs','project.mjs','smart-projects.mjs','studio-space.mjs','creation.mjs','pictures.mjs','python-path.mjs','recovery.mjs','server.mjs','sessions.mjs',
     'voice.mjs','workspace.mjs','extract-document.py','requirements-docs.txt','requirements-voice.txt',
     'web/app.mjs','web/balances.mjs','web/call-mic.js','web/call.mjs','web/discussion.mjs',
-    'web/index.html','web/library.mjs','web/mark.svg','web/meeting.mjs','web/meter-view.mjs',
+    'web/index.html','web/library.mjs','web/mark.svg','web/favicon.svg','web/meeting.mjs','web/meter-view.mjs',
     'web/studio.mjs','web/style.css','web/table.svg','web/tasks.mjs','web/usage.mjs','web/voice.mjs',
     'voice-v1/voice-in.py','voice-v1/voice-neural.py','voice-v1/voice-out.ps1','voice-v1/voice-words.txt',
     'README.md','README.en.md','SECURITY.md','docs/VOICE.md','THIRD_PARTY_NOTICES.md','LICENSE','NOTICE.md',
@@ -44,6 +44,7 @@ foreach ($relative in $files) { Copy-RuntimeFile (Join-Path $root $relative) $re
 Copy-RuntimeFile $NodeExe 'bin\node.exe'
 Copy-RuntimeFile (Join-Path $root 'desktop\Node-LICENSE.txt') 'bin\Node-LICENSE.txt'
 $icon = Join-Path $root 'desktop\leyou.ico'
+Copy-RuntimeFile $icon 'desktop\leyou-v120.ico'
 $flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/utf8output',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:Microsoft.CSharp.dll',"/win32icon:$icon")
 & $compiler @flags "/out:$stage\乐游会议室.exe" (Join-Path $root 'desktop\Launcher.cs')

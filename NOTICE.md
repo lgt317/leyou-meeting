@@ -4,7 +4,7 @@
 
 本项目的原创代码、文档和非品牌美术素材采用 [MIT 许可证](LICENSE)。允许修改、商用和再分发，包括以闭源形式分发。复制或分发软件或其实质性部分时，请保留 MIT 版权声明和许可文本。[第三方组件](THIRD_PARTY_NOTICES.md)各自遵循原有许可。
 
-「乐游」「乐游会议室」「Leyou」「Leyou Meeting」作为本项目的品牌标识，以及项目 Logo 和应用图标的相关权利，由各自权利人保留。MIT 许可不授予将这些标识用作其他产品品牌的权利。Logo 图稿不在 MIT 许可范围内，包括 `web/mark.svg`、`desktop/leyou.ico` 以及嵌入程序、截图和动图中的相同标识。
+「乐游」「乐游会议室」「Leyou」「Leyou Meeting」作为本项目的品牌标识，以及项目 Logo 和应用图标的相关权利，由各自权利人保留。MIT 许可不授予将这些标识用作其他产品品牌的权利。Logo 图稿不在 MIT 许可范围内，包括 `web/mark.svg`、`web/favicon.svg`、`desktop/leyou.ico` 以及嵌入程序、截图和动图中的相同标识。
 
 ## 如何使用
 
@@ -18,7 +18,7 @@
 
 Original code, documentation and non-brand artwork are covered by the [MIT License](LICENSE). Keep its copyright and permission notices with copies or substantial portions of the software. [Third-party components](THIRD_PARTY_NOTICES.md) retain their own licenses.
 
-The respective rights holders reserve their rights in the project names 乐游, 乐游会议室, Leyou and Leyou Meeting as brand identifiers, and in the project logo and app icon. No right to brand another product with these identifiers is granted under MIT. The logo artwork is excluded from MIT, including `web/mark.svg`, `desktop/leyou.ico` and copies embedded in binaries, screenshots and animations.
+The respective rights holders reserve their rights in the project names 乐游, 乐游会议室, Leyou and Leyou Meeting as brand identifiers, and in the project logo and app icon. No right to brand another product with these identifiers is granted under MIT. The logo artwork is excluded from MIT, including `web/mark.svg`, `web/favicon.svg`, `desktop/leyou.ico` and copies embedded in binaries, screenshots and animations.
 
 - You may retain the marks when running, building or sharing the unmodified project or installer, and for personal use, internal testing and collaborative development, including contribution forks.
 - You may accurately refer or link to this project and show its screenshots or animations when describing it. Do not imply endorsement, affiliation or certification.

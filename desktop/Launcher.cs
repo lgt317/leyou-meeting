@@ -190,12 +190,80 @@ internal static class Launcher
         SetForegroundWindow(handle);
     }
 
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern uint PrivateExtractIcons(string file,int index,int width,int height,out IntPtr handle,IntPtr id,uint count,uint flags);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+    static Icon BrandIcon(int pixels){
+        IntPtr h;
+        if(PrivateExtractIcons(Application.ExecutablePath,0,pixels,pixels,out h,IntPtr.Zero,1,0)!=1 || h==IntPtr.Zero)
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        try { using(var icon=Icon.FromHandle(h)) return (Icon)icon.Clone(); }
+        finally { DestroyIcon(h); }
+    }
+    // Render the caption and taskbar separately at the monitor DPI.
+    private sealed class TaskbarIcon : IDisposable
+    {
+        private const uint WM_GETICON = 0x007F, WM_SETICON = 0x0080;
+        private const uint SMTO_ABORTIFHUNG = 2, IMAGE_ICON = 1, LR_LOADFROMFILE = 0x10;
+        private readonly IntPtr kind;
+        private readonly int logical;
+        internal TaskbarIcon(bool small) { kind = new IntPtr(small ? 0 : 1); logical = small ? 16 : 24; }
+        private readonly string file = Path.Combine(Root, "desktop", "leyou-v120.ico");
+        private IntPtr current;
+        private int pixels;
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr LoadImage(IntPtr module, string path, uint type, int x, int y, uint flags);
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr kind,
+            IntPtr value, uint flags, uint timeout, out IntPtr result);
+
+        internal void Refresh(IntPtr window)
+        {
+            if (window == IntPtr.Zero) return;
+            uint dpi = GetDpiForWindow(window);
+            if (dpi == 0) return;
+            int size = (int)((logical * dpi + 48) / 96);
+            IntPtr shown;
+            if (SendMessageTimeout(window, WM_GETICON, kind, IntPtr.Zero, SMTO_ABORTIFHUNG, 80, out shown) == IntPtr.Zero)
+                return;
+            if (size == pixels && shown == current) return;
+            IntPtr next = size == pixels ? current :
+                LoadImage(IntPtr.Zero, file, IMAGE_ICON, size, size, LR_LOADFROMFILE);
+            if (next == IntPtr.Zero) PrivateExtractIcons(Application.ExecutablePath,0,size,size,out next,IntPtr.Zero,1,0);
+            if (next == IntPtr.Zero) return;
+            IntPtr replaced;
+            if (SendMessageTimeout(window, WM_SETICON, kind, next, SMTO_ABORTIFHUNG, 80, out replaced) == IntPtr.Zero)
+            {
+                if (next != current) DestroyIcon(next);
+                return;
+            }
+            // Only the handles we loaded belong to this process.
+            if (current != IntPtr.Zero && current != next) DestroyIcon(current);
+            current = next;
+            pixels = size;
+        }
+
+        public void Dispose()
+        {
+            if (current != IntPtr.Zero) DestroyIcon(current);
+            current = IntPtr.Zero;
+            pixels = 0;
+        }
+    }
+
     private sealed class Tray : ApplicationContext
     {
         private readonly string appId;
         private readonly EventWaitHandle show;
         private readonly NotifyIcon icon = new NotifyIcon();
-        private readonly Icon logo = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        private readonly Icon logo = BrandIcon(SystemInformation.SmallIconSize.Width);
+        private readonly TaskbarIcon taskbar = new TaskbarIcon(false), caption = new TaskbarIcon(true);
+        private void RefreshIcons(IntPtr handle) { taskbar.Refresh(handle); caption.Refresh(handle); }
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
         private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 250 };
         private readonly Stopwatch opening = new Stopwatch();
@@ -254,7 +322,11 @@ internal static class Launcher
             if (stopping) return;
             if (show.WaitOne(0)) Open();
             if (launching) return;
-            if (opening.IsRunning && (opening.ElapsedMilliseconds >= 1800 || RoomWindow() != IntPtr.Zero)) opening.Reset();
+            if (opening.IsRunning) {
+                IntPtr window = RoomWindow();
+                if (window != IntPtr.Zero) RefreshIcons(window);
+                if (opening.ElapsedMilliseconds >= 1800 || window != IntPtr.Zero) opening.Reset();
+            }
             if (++ticks < 8 || probing) return;
             ticks = 0;
             probing = true;
@@ -263,7 +335,7 @@ internal static class Launcher
             catch { alive = false; }
             finally { probing = false; }
             if (stopping || launching) return;
-            if (alive) misses = 0;
+            if (alive) { misses = 0; RefreshIcons(RoomWindow()); }
             else if (++misses >= 2) ExitThread();
         }
 
@@ -299,6 +371,8 @@ internal static class Launcher
                 icon.Dispose();
                 menu.Dispose();
                 logo.Dispose();
+                taskbar.Dispose();
+                caption.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -309,11 +383,13 @@ internal static class Launcher
         MessageBox.Show(error.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread]
     private static int Main(string[] args)
     {
         try
         {
+            SetProcessDPIAware();
             bool first, attach = Array.IndexOf(args, "--tray-only") >= 0;
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, Instance, out first))
             {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+  <circle cx="540" cy="540" r="540" fill="#141827"/>
+  <g transform="translate(540 540) scale(0.83) translate(-555 -540)">
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="       M285 144       A50 50 0 0 1 385 144       L385 380       C385 482 438 538 520 538       C539 538 556 535.8 574 531.5       C581.8 529.64 586.85 526.33 591.8 519.9       L790.36 261.53       A50 50 0 0 1 869.64 322.47       L374.64 966.47       A50 50 0 0 1 295.36 905.53       L486 657.5       C499.4 640.07 491 636.16 473 634       C356.33 620 285 526 285 380       Z"/>
+  </g>
+</svg>

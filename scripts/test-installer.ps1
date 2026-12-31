@@ -21,7 +21,7 @@ foreach ($file in 'web/index.html','web/meeting.mjs','recovery.mjs') {
     $content = Get-Content -LiteralPath (Join-Path $sample $file) -Raw -Encoding UTF8
     if (!$content.Contains('主持甲') -or $content.Contains('小乐')) { throw "Nickname check failed in $file" }
 }
-foreach ($file in '乐游会议室.exe','bin/Node-LICENSE.txt','project.mjs','smart-projects.mjs','studio-space.mjs','voice-v1/voice-in.py','python-path.mjs','docs/VOICE.md') {
+foreach ($file in '乐游会议室.exe','bin/Node-LICENSE.txt','project.mjs','smart-projects.mjs','studio-space.mjs','voice-v1/voice-in.py','python-path.mjs','docs/VOICE.md','desktop/leyou-v120.ico','web/favicon.svg') {
     if (!(Test-Path -LiteralPath (Join-Path $sample $file))) { throw "Missing $file" }
 }
 if ((Get-FileHash -LiteralPath "$sample\bin\node.exe").Hash -ne 'B1ACE379282A421FDD144E7B4B6870BEC23DABA268F8919E3405B307D7C5500E') {
