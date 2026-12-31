@@ -1,17 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="615 165 320 320">
-  <title>乐游 · 轻跃 2.0</title>
-  <defs>
-    <linearGradient id="badgeBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1446FF"/>
-      <stop offset="52%" stop-color="#6B35F5"/>
-      <stop offset="100%" stop-color="#A824F5"/>
-    </linearGradient>
-  </defs>
-  <rect x="615" y="165" width="320" height="320" rx="74" fill="url(#badgeBgGrad)"/>
-    <g transform="translate(648 196) scale(0.62)">
-      <path d="M 128 354 L 314 118" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round"/>
-      <path d="M 116 62 L 116 154 C 116 224, 164 258, 210 250" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M 178 224 Q 199 226 213 207 L 216 240 Z" fill="#FFFFFF"/>
-      <path d="M 149 263 Q 166 269 151 286 L 186 260 Z" fill="#FFFFFF"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+  <circle cx="540" cy="540" r="540" fill="#141827"/>
+  <g transform="translate(540 540) scale(0.77) translate(-555 -540)">
+    <path fill="#FFFFFF" d="       M285 144       A50 50 0 0 1 385 144       L385 380       C385 482 438 538 520 538       C539 538 556 535.8 574 531.5       C581.8 529.64 586.85 526.33 591.8 519.9       L790.36 261.53       A50 50 0 0 1 869.64 322.47       L374.64 966.47       A50 50 0 0 1 295.36 905.53       L486 657.5       C499.4 640.07 491 636.16 473 634       C356.33 620 285 526 285 380       Z"/>
+  </g>
 </svg>
