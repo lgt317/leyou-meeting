@@ -42,13 +42,13 @@ Open `http://127.0.0.1:17846/`. Use Ctrl+C to stop the server. Run `npm run logi
 
 Select text in a message and choose 添加到对话 to quote it. You can collect several passages before sending a follow-up. Use the source label on a sent quote to return to the original message.
 
-## Work mode (1.1.0)
+## Creative mode and meeting workspace (1.2.0)
 
-Choose 工作模式. Leave the path blank for the meeting’s own output folder or back up your project and select its trusted folder. Choose whether GPT can use network tools and click 授权并开启. Send tasks to either or both agents in the usual chat box. Tasks that write to the same folder run in sequence. Gemini uses edit mode.
+Choose 创作模式 to make files without selecting a project. GPT and Gemini work in separate draft folders inside the meeting. Review the files under 工作区 and mark the ones you want to keep as final. Gemini uses built-in file tools first. If a later command needs permission, the room preserves verified files and flags partial completion. A successful local readback confirms the saved bytes only.
 
-The grant stays on this device for this meeting across reloads and restarts. New meetings start with work mode off. Click the folder to change settings. Click 关闭 to revoke access and stop pending and active work. Existing edits remain on disk.
+To use an existing project as a reference, open 高级设置 and select a trusted directory. Review the proposed paths before applying final files. The app backs up originals before replacing them. Pushing to GitHub requires a separate confirmation. Creative access persists for the meeting until you turn it off. Back up important files before upgrading and check links in older meetings.
 
-The local file comparison excludes dependencies and Git metadata. To publish changes from a clean GitHub HTTPS repository, request a push review and confirm the files and branch separately within ten minutes. A push does not create a release.
+Choose 执行交接单 to prepare a handoff for another tool. Review paths and discussion details before sharing it. While someone is answering, use 插话 to assign another task. Drag, prioritize, edit or cancel pending items in the queue. Pick Enter or Ctrl + Enter below the message box to send.
 
 ## Privacy
 

@@ -1,7 +1,7 @@
 // Only numeric counters and these labels may leave the meter. Never store
 // account identifiers, balances, prompts, provider events or private thread IDs.
 const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e11
-const stages=['speak','summary','plan','work','revise','audit','minutes','assess','compare','call']
+const stages=['speak','summary','plan','work','revise','audit','minutes','handoff','assess','compare','call']
 export function counters(id,raw){
   if(!raw||!count(raw.input_tokens)||!count(raw.output_tokens))return
   const cached=id==='codex'?raw.cached_input_tokens:raw.cache_read_tokens

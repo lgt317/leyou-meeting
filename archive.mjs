@@ -4,6 +4,7 @@ import {basename,join} from 'node:path'
 import {dayName} from './workspace.mjs'
 import {ids,minutes,modes,published,publicFlow,validImages,validDocuments,publicDocs,publicSettings} from './web/meeting.mjs'
 import {validId} from './engines.mjs'
+import {saveTranscript} from './studio-space.mjs'
 import {publicUsage} from './web/usage.mjs'
 
 const digest=text=>createHash('sha256').update(text,'utf8').digest('hex')
@@ -40,7 +41,7 @@ export function validArchive(body){
       if(!flow||r.review)return false
       if(flow.kind==='task'){
         if(!ids.includes(r.mode))return false
-      }else if(r.mode!==({minutes:'codex',assess:'agy',compare:'both'})[flow.kind])return false
+      }else if(r.mode!==({minutes:'codex',handoff:'codex',assess:'agy',compare:'both'})[flow.kind])return false
       if(['assess','compare'].includes(flow.kind)&&(!Number.isSafeInteger(flow.from)||flow.from<1||flow.from>=r.number))return false
       if(r.mode!=='both'&&Object.keys(r.answers).some(id=>id!==r.mode))return false
     }
@@ -146,6 +147,7 @@ export function archiveWriter(workspace){
       const record=publicRecord(body)
       const path=await writeRecord(dir,record)
       await writeBackup(dir,record,basename(path).replace(/\.md$/i,'.json'))
+      await saveTranscript(dir,path)
       return path
     })
     tail=pending.catch(()=>{})

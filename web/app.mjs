@@ -19,26 +19,30 @@ function setupCall(options){
 
 import {taskDefaults,maxAudits,depthNames,shortText,stepLabels,workerFor,taskBackground,newTask,nextStep,stepPacket,taskPrompt,acceptStep,
   taskStages,stageSeat,stageEffort,stageLevelName,supportedEffort,taskSeatSettings} from './tasks.mjs'
-import {flowName,flowChoices,minutesRound,assessmentRound,comparisonRound,assessmentRule,independentPrompt,withoutRounds} from './meeting.mjs'
+import {flowName,flowChoices,minutesRound,handoffRound,assessmentRound,comparisonRound,assessmentRule,independentPrompt,withoutRounds} from './meeting.mjs'
 import {validImages,maxImages,maxImageBytes,maxBatchBytes,docExtension,validDocuments,maxDocuments,maxDocChars,maxDocBytes,withDocuments} from './meeting.mjs'
 import {setupVoice as enableVoice} from './voice.mjs'
 import {setupCall as enableCall} from './call.mjs'
 import {openLibrary} from './library.mjs'
 import {speakerPacket,roleFor} from './discussion.mjs'
+import {maxQuestion,limit} from './meeting.mjs'
 import {setupStudio} from './studio.mjs'
 import {usageLink,showMeter,quotaEnabled} from './meter-view.mjs'
 import {setupBalances} from './balances.mjs'
 import {ids,names,seats,modes,replyModes,makeRound,minutes,published,promptFor,maxContext,effortLabels,seatSettings,agyModels,defaultGPT,addressQuestion,chatRequest,packetFor,recordTurn,archivePackets} from './meeting.mjs'
 const $=s=>document.querySelector(s)
-const supportsWork=$('meta[name=project]')?.content==='2',workState=new WeakMap(),works=new WeakMap()
 const token=$('meta[name=leyou-meeting]').content
 const roomMode=$('meta[name=room-mode]')?.content
 const supportsSettings=roomMode==='window'||roomMode==='background'
 const supportsModels=$('meta[name=model-picker]')?.content==='1'
+const projectVersion=$('meta[name=project]')?.content
+const supportsWork=projectVersion==='5',workState=new WeakMap(),works=new WeakMap()
 const continuity=$('meta[name=continuity]')?.content==='1'
 const gpt=supportsModels?JSON.parse(decodeURIComponent($('meta[name=gpt-profile]').content)):defaultGPT
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const paths={
+ grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+ toTop:'M5 4h14M12 21V8m-6 6 6-6 6 6',
  power:'M12 2v10M6.4 5.5a9 9 0 1 0 11.2 0',
  meter:'M4 20V10m6 10V4m6 16v-7m5 7H2',
  outline:'M8 5h13M8 12h13M8 19h13M3 5h.6M3 12h.6M3 19h.6',
@@ -61,6 +65,7 @@ const paths={
  sidebar:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M9 4v16',
  file:'M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6M9 17h4',download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  history:'M3 10a9 9 0 1 1 2 8M3 5v5h5M12 7v5l3 2',
+ hamburger:'M3 5h18M3 12h18M3 19h18',
  chat:'M4 4h16v13H9l-5 4z',edit:'m4 16 13-13 4 4-13 13-5 1zM14 6l4 4',
  group:'M10 12a4 4 0 1 0-.1 0M3 20c0-7 14-7 14 0M16 5a4 4 0 0 1 0 7m1 3q4 0 4 5',
  host:'M12 12a4.3 4.3 0 1 0-.1 0M4 21a8 6 0 0 1 16 0',
@@ -73,6 +78,22 @@ const paths={
 const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[n]+'"/></svg>'
 for(const i of document.querySelectorAll('[data-icon]')) i.outerHTML=icon(i.dataset.icon)
 const histories=new Map(), controllers=new Map()
+const startedWork=new WeakMap()
+let workTimer
+function workClock(a){
+  const start=startedWork.get(a)
+  if(!start)return ''
+  if(!workTimer)workTimer=setInterval(()=>{
+    const clocks=document.querySelectorAll('time[data-work-start]')
+    for(const el of clocks)el.textContent=elapsedWork(Number(el.dataset.workStart))
+    if(!clocks.length){clearInterval(workTimer);workTimer=null}
+  },1000)
+  return '<time data-work-start="'+start+'">'+elapsedWork(start)+'</time>'
+}
+function elapsedWork(start){
+  const s=Math.max(0,Math.floor((Date.now()-start)/1000))
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+}
 const scrollPositions=new WeakMap(),viewKey='leyou-meeting.view'
 let onHome=false,starsOnly=false,fullScroll=0,peekRound=null
 let meeting,db,statuses={},popupAction,timer,saveError=false
@@ -87,7 +108,7 @@ async function api(url,body,signal){
   const res=await fetch(url,{method:body?'POST':'GET',headers:{'x-leyou-meeting':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal})
     .catch(e=>{throw new Error(e.name==='AbortError'?'已停止。':'本机服务未连接，请重新启动会议室。')})
   const data=await res.json()
-  if(!res.ok) throw Object.assign(new Error(data.error),{code:data.code,meter:data.meter})
+  if(!res.ok) throw Object.assign(new Error(data.error),{status:res.status,code:data.code,meter:data.meter})
   return data
 }
 async function finishReceipt(m,r,ref){
@@ -138,7 +159,9 @@ async function startup(){
       histories.set(m.id,m)
       if(m.program){m.program.state='paused';m.program.typing=false;m.program.notice='上次讨论已暂停，确认后再继续。'}
       for(const r of m.rounds) for(const a of Object.values(r.answers)){
-        if(a.state==='working'||(r.task&&a.state==='ready')){
+        if(a.state==='queued'){
+          a.state='error';a.error='上次排队未发送，点击重试可重新提交。'
+        }else if(a.state==='working'||(r.task&&a.state==='ready')){
           a.state=r.task?'paused':'error'
           a.error=r.task?'任务已中断，确认后继续未完成的步骤。':'上次会话已中断，可以手动重试。'
         }
@@ -165,9 +188,7 @@ function workspaceRef(m,created){
   // Existing rounds without a workspace reference still belong to the daily root.
   const prior=m.rounds.find(r=>today(r.created))||m.clearedDays?.find(d=>today(d.created))
   if(prior)return prior.space
-  const later=[...histories.values()].some(other=>other.id!==m.id&&(
-    today(other.started)||other.rounds.some(r=>today(r.created))||(!other.rounds.length&&today(other.changed))))
-  return {id:m.id,later}
+  return {id:m.id,later:true}
 }
 function prepareDraft(m,onlyIfLater=false){
   const created=Date.now(),space=workspaceRef(m,created)
@@ -334,6 +355,34 @@ function rememberView(view){
   // Each tab can be on the welcome screen or in its own selected meeting.
   try{sessionStorage.setItem(viewKey,view)}catch{}
 }
+const narrowRail=matchMedia('(max-width: 860px)')
+const menuPopup=$('#roomOptions'),menuToggle=$('#roomMenu')
+function syncRail(){
+  const visible=narrowRail.matches?document.body.classList.contains('show-rail'):!document.body.classList.contains('collapsed')
+  const target=$(visible?'.railHeading':'main > header'),tools=$('#windowTools')
+  if(target!==tools.parentElement){
+    menuPopup.hidePopover()
+    if(visible)target.append(tools)
+    else target.prepend(tools)
+  }
+  const toggle=$('#sidebarSwitch')
+  toggle.title=visible?'隐藏边栏':'显示边栏'
+  toggle.setAttribute('aria-label',toggle.title)
+  toggle.setAttribute('aria-expanded',String(visible))
+}
+function placeMenu(){
+  const box=menuToggle.getBoundingClientRect()
+  menuPopup.style.left=Math.max(8,Math.min(innerWidth-206,box.right-198))+'px'
+  menuPopup.style.top=Math.max(4,Math.min(box.bottom+7,innerHeight-110))+'px'
+}
+menuPopup.addEventListener('beforetoggle',e=>{
+  menuToggle.setAttribute('aria-expanded',String(e.newState==='open'))
+  if(e.newState==='open')placeMenu()
+})
+menuPopup.addEventListener('click',e=>{if(e.target.closest('button'))menuPopup.hidePopover()})
+narrowRail.addEventListener('change',syncRail)
+window.addEventListener('resize',()=>{if(menuPopup.matches(':popover-open'))placeMenu()})
+$('#rail').addEventListener('scroll',()=>{if(menuPopup.matches(':popover-open'))menuPopup.hidePopover()})
 function select(m,home=false){
   if(meeting?.program&&meeting!==m)studio.leave(meeting)
   peekRound=null
@@ -348,6 +397,7 @@ function select(m,home=false){
   meeting=m;draft.value=m.draft
   if(supportsWork){void reloadWork(m);void findWorks(m)}
   document.body.classList.remove('show-rail')
+  syncRail()
   render(true)
   if(scrollPositions.has(m))scroller.scrollTop=scrollPositions.get(m)
 }
@@ -369,7 +419,123 @@ function checkStatus(force=false){
 async function refresh(force=false){
   try{await checkStatus(force)}catch(e){showStatus({});toast(e.message)}
 }
-function busy(m){return !!m.program||uploading.has(m)||m.rounds.some(r=>ids.some(id=>r.answers[id].state==='working'))}
+const pendingAnswer=a=>a.state==='working'||a.state==='queued'
+let queueView=null
+function queueFor(m,id){
+  const rank=r=>r.answers[id].queueRank??Number.MAX_SAFE_INTEGER
+  return m.rounds.filter(r=>r.answers[id].state==='queued').sort((a,b)=>rank(a)-rank(b))
+}
+function taskText(r,id){return r.seatQuestions?.[id]??r.question}
+function advanceSeat(m,id){
+  if(m.rounds.some(r=>r.answers[id].state==='working'))return
+  const next=queueFor(m,id)[0]
+  if(!next)return
+  if(queueView?.m===m&&queueView.id===id&&(queueView.edit===next||queueView.drag))return
+  void ask(m,next,id)
+}
+function moveQueued(m,id,r,index){
+  const list=queueFor(m,id),from=list.indexOf(r)
+  if(from<0||from===index||index<0||index>=list.length)return
+  list.splice(from,1);list.splice(index,0,r)
+  list.forEach((row,i)=>row.answers[id].queueRank=i)
+  save(m)
+  if(meeting===m)render()
+}
+function cancelQueued(m,r,id){
+  const a=r?.answers[id]
+  if(a?.state!=='queued')return
+  delete a.queueRank
+  a.state='error';a.error='已取消排队，未发送。'
+  save(m,r)
+  advanceSeat(m,id)
+  if(m===meeting)render()
+}
+function editQueued(m,r,id,text){
+  if(r.answers[id].state!=='queued')throw new Error('该任务已经离开队列。')
+  const target=addressQuestion(text,id)
+  if(!target.body)throw new Error('请填写任务内容。')
+  if(target.mode!==id)throw new Error('这是 '+names[id]+' 的队列，请移除另一位员工的点名。')
+  const value=text.trim()
+  if(value===taskText(r,id))return
+  // Keep the original common brief when the other seat has started or finished.
+  // The public question explicitly records both assignments for disk recovery.
+  const split=r.mode==='both'||ids.some(key=>key!==id&&r.answers[key].state!=='away')
+  const questions=split?{codex:taskText(r,'codex'),agy:taskText(r,'agy'),[id]:value}:null
+  const question=questions?ids.map(key=>'【'+names[key]+' 任务】\n'+questions[key]).join('\n\n'):value
+  if(question.length>maxQuestion)throw new Error('本轮各项任务合计不能超过 '+maxQuestion+' 字，请精简后再保存。')
+  const draftRound=makeRound({rounds:m.rounds.slice(0,m.rounds.indexOf(r)),context:r.frame?.context||''},value,id)
+  speakerPacket(r,id,{brief:draftRound.brief})
+  if(questions)r.seatQuestions=questions
+  else Object.assign(r,{brief:draftRound.brief,frame:draftRound.frame,omitted:draftRound.omitted})
+  r.question=question
+  save(m,r)
+}
+const occupied=(m,id)=>m.rounds.some(r=>pendingAnswer(r.answers[id]))
+function busy(m){return !!m.program||uploading.has(m)||ids.some(id=>occupied(m,id))}
+// New questions have their own recipients. Only an explicit rewrite can
+// replace a running answer, and it keeps that round's original audience.
+const pendingMode=new WeakMap()
+const ordinary=r=>!r.task&&!r.exchange&&!r.reviewId&&!r.review&&!r.flow&&!r.source&&Object.hasOwn(replyModes,r.mode)
+function canDispatch(m){
+  if(m.program||call.active||uploading.has(m))return false
+  const active=m.rounds.filter(r=>ids.some(id=>pendingAnswer(r.answers[id])))
+  return active.length>0&&active.every(ordinary)
+}
+function dispatchMode(m){
+  return pendingMode.get(m)??interruption(m)?.mode??m.mode
+}
+function dispatchHint(m,mode){
+  const targets=mode==='both'?ids:[mode]
+  const waiting=targets.filter(id=>occupied(m,id))
+  const ready=targets.filter(id=>!waiting.includes(id))
+  const who=list=>list.map(id=>names[id]).join(' 和 ')
+  return '插话另开一轮，'+[ready.length&&who(ready)+' 立即开始',waiting.length&&who(waiting)+' 忙完自动接上'].filter(Boolean).join('，')+'。'
+}
+const interjectionMark='\n\n小乐 插话 · '
+function interruption(m){
+  const r=m.rounds.at(-1)
+  if(!r||r.project||m.program||call.active||uploading.has(m)||!ordinary(r)||ids.some(id=>r.answers[id].state==='queued'))return
+  const active=ids.filter(id=>r.answers[id].state==='working'&&controllers.has(r.answers[id]))
+  if(!active.length)return
+  // A later independent invitation to the other seat is itself a solo task.
+  const mode=r.mode==='both'||active.length===2?'both':active[0]
+  return {r,mode,targets:mode==='both'?ids:[mode],audience:mode==='both'?'GPT 和 Gemini':names[mode]}
+}
+function interject(m,job){
+  const text=draft.value.trim()
+  if(!text)return
+  if(m.draftImages?.length||m.draftDocs?.length)return toast('补充重答仅支持文字，请点「插话」把附件发到新一轮。')
+  const {r,targets}=job
+  const line=interjectionMark+quotedText(text,m)
+  if(r.question.length+line.length>maxQuestion)return toast('原题和插话合计不能超过 '+maxQuestion+' 字，请精简后再试。')
+  const extra=(r.question.includes(interjectionMark)?'':'\n\n【主持人补充】请你结合原题和以下所有插话独立回答。有冲突时以最新补充为准。')+line
+  const brief=r.brief+extra
+  try{
+    for(const id of targets){
+      const packet=speakerPacket(r,id,{brief})
+      if(packet.brief.length>limit)
+        throw new Error('原有资料和插话合计过长，请精简后再试。')
+    }
+  }catch(e){return toast(e.message)}
+  r.question+=line
+  if(r.seatQuestions)for(const id of targets)r.seatQuestions[id]+=line
+  r.brief=brief
+  if(r.frame)r.frame.questionBlock+=extra
+  voice.stopReading()
+  for(const id of targets){
+    const a=r.answers[id]
+    controllers.get(a)?.abort()
+    // Replace the answer object so late callbacks cannot publish over a new run.
+    const previous=published(r,id)?a.text:a.previous
+    r.answers[id]={state:'ready',visible:true,...(previous?{previous}:{})}
+    if(m.links)delete m.links[id]
+  }
+  delete m.draftQuotes; m.draft=draft.value=''
+  save(m,r)
+  const workspace=r.workspace?Promise.resolve({path:r.workspace}):api('/workspace',{created:r.created,space:r.space})
+  for(const id of targets)void ask(m,r,id,workspace,undefined,false,null,true)
+  draft.focus()
+}
 function history(){
   const list=sorted()
   $('#history').innerHTML=list.length?list.map(m=>'<button data-open="'+m.id+'" title="'+escape(m.title)+'"'+(m===meeting?' class="active" aria-current="page"':'')+'>'+icon(m.branch?'fork':'chat')+'<span>'+escape(m.title)+'</span>'+(m.program?.state==='paused'?'<b>暂停</b>':busy(m)?'<b>···</b>':'')+'</button>').join(''):'<div class="emptyHistory">还没有会议记录<br>发起讨论后会自动保存在这里</div>'
@@ -485,25 +651,37 @@ function updateComposer(){
   drawQuotes()
   const pending=busy(meeting)
   $('#delegate').disabled=pending||voice.listening||call.active
-  const {mode,body,named}=addressQuestion(draft.value,meeting.mode)
-  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode)
+  if(!pending)pendingMode.delete(meeting)
+  const dispatch=pending&&canDispatch(meeting)
+  const job=dispatch&&interruption(meeting)
+  const {mode,body,named}=addressQuestion(draft.value,dispatch?dispatchMode(meeting):meeting.mode)
+  for(const b of document.querySelectorAll('[data-mode]')){
+    b.disabled=uploading.has(meeting)
+    b.setAttribute('aria-pressed',b.dataset.mode===mode)
+  }
+  draft.dataset.normalHint??=draft.placeholder
+  draft.placeholder=dispatch?'输入下一轮任务，不会打断当前发言…':workInfo(meeting)?'描述你想创作的图片、文档或原型…':draft.dataset.normalHint
   const images=meeting.draftImages?.length||0,docs=meeting.draftDocs||[]
   const count=images+docs.length,loading=decoding.has(meeting),sending=uploading.has(meeting)
   studio.paint(meeting,pending||loading||voice.listening||call.active)
+  const creative=!!workInfo(meeting)
   $('#callStart').disabled=call.active||voice.listening||pending||loading
   $('#voiceSettings').disabled=call.active
   $('#draftImages').setAttribute('aria-busy',String(pictureWrites.has(meeting)||loading||sending))
-  $('#send').disabled=pending||loading||voice.listening||(!body&&!count)
+  $('#send').disabled=loading||voice.listening||(pending&&!dispatch)||(!body&&!count)
+  const rewrite=$('#rewrite')
+  rewrite.hidden=!job||job.mode!==mode||!!count
+  rewrite.disabled=!body||loading||voice.listening
+  if(job)rewrite.title='停止第 '+meeting.rounds.length+' 轮，让 '+job.audience+' 结合原题重答，可能额外消耗额度。'
   $('#mic').disabled=sending
   $('#addPicture').disabled=loading||sending||(images>=maxImages&&docs.length>=maxDocuments)
   draft.readOnly=sending
-  const creative=!!workInfo(meeting)
   const chat=!creative&&!count&&!meeting.draftQuotes?.length&&chatRequest(draft.value,meeting.mode)
-  const label=sending?'保存附件':loading?'读取附件':pending?'思考中':creative?'发送任务':chat?'查找聊天':named?'只问 '+names[mode]:meeting.rounds.length?'继续讨论':'发起讨论'
-  $('#send').innerHTML=label+icon('arrow')
+  const label=sending?'保存附件':loading?'读取附件':dispatch?'插话':pending?'思考中':creative?'开始创作':chat?'查找聊天':named?'只问 '+names[mode]:meeting.rounds.length?'继续讨论':'发起讨论'
+  $('#send').innerHTML=label+icon(label==='插话'?'hand':'arrow')
   $('#send').setAttribute('aria-label',label)
-  $('#hint').classList.toggle('addressed',named)
-  $('#hint').textContent=saveError?'保存失败，请尽快导出纪要。':pictureWrites.has(meeting)&&!pending?'正在保存附件草稿…':count?
+  $('#hint').classList.toggle('addressed',!!(named||dispatch))
+  $('#hint').textContent=saveError?'保存失败，请尽快导出纪要。':dispatch?dispatchHint(meeting,mode):pictureWrites.has(meeting)&&!pending?'正在保存附件草稿…':count?
     [images&&images+' 张图片',docs.length&&docs.length+' 份文档 · '+docs.reduce((n,d)=>n+d.text.length,0).toLocaleString()+' 字'].filter(Boolean).join('、')+
     ' · 本轮'+(ids.includes(mode)?'只发给 '+names[mode]:'发给 GPT 和 Gemini')+(docs.length?'，点击文档预览正文，原件存至本机。':'，原图随记录存至本机。'):
     chat?'先在本机查找「'+chat.query+'」，确认后才发给 GPT。':named?
@@ -513,8 +691,8 @@ function updateComposer(){
   const notice=$('#projectNotice')
   reflectWork(meeting,loading)
   notice.hidden=creative||pending||loading||sending||call.active||voice.listening||!/(?:只读|联网|写入权限|改(?:动|写|一下)?(?:项目|代码|源文件)|(?:修改|替换|更新|改好|更换|换掉|写入|保存到|应用到|部署|推送|发布).{0,35}(?:网站|项目|源码|代码|文件|目录|图标|logo|github|仓库)|git\s+(?:push|commit)|github)/i.test(body)
-  if(creative&&!pending&&!saveError)$('#hint').textContent=(mode==='both'?'两位按顺序处理同一目录':names[mode]+' 处理本轮任务')+' · 授权保留到手动关闭，推送需另行确认。'
-  if(!notice.hidden)notice.querySelector('span').textContent='普通讨论不会修改项目或联网执行命令。'
+  if(creative&&!pending&&!saveError)$('#hint').textContent=(mode==='both'?'两位分别创作':names[mode]+' 负责本轮创作')+' · 作品保存在本场工作区。'
+  if(!notice.hidden)notice.querySelector('span').textContent='普通讨论只读。开启创作模式可在本场制作文件。'
   draft.rows=Math.min(6,Math.max(2,draft.value.split('\n').length,Math.ceil(draft.value.length/64)))
 }
 function renderHeading(){
@@ -561,6 +739,7 @@ function render(bottom=false){
   drawPictures()
   renderWorkflow()
   history();updateComposer()
+  refreshQueues()
   if(bottom) {
     const last=$('#rounds').lastElementChild
     if(last) scroller.scrollTop=last.offsetTop-15
@@ -578,10 +757,15 @@ function seatHTML(r,id){
   const button=(action,text,cls='small')=>btn(action,text,cls,id)
   let content='',extra=''
   if(a.state==='working'){
-    content='<div class="center"><div class="thinking">'+(r.project?'正在处理工作任务':r.source?'正在总结 '+(a.step||1)+' / '+r.source.steps:r.exchange?'正在准备发言':'独立思考中')+'<span>•••</span></div>'+button('stop','停止')+'</div>'
+    content='<div class="center"><div class="thinking">'+(r.flow?.kind==='handoff'?'正在整理执行交接单':r.project?'正在本场工作区创作 '+workClock(a):r.source?'正在总结 '+(a.step||1)+' / '+r.source.steps:r.exchange?'正在准备发言':r.question.includes(interjectionMark)?'正在结合插话重新思考':'独立思考中')+'<span>•••</span></div>'+button('stop','停止')+'</div>'
+  }else if(a.state==='queued'){
+    const position=queueFor(meeting,id).indexOf(r)+1
+    content='<div class="center"><div class="thinking">排队中 · 第 '+position+' 项</div><div class="row">'+button('queue','管理队列')+button('cancelQueued','取消排队','link')+'</div></div>'
   }else if(r.exchange&&a.state!=='done'){
     const waiting=meeting.program?.current===r.id
     content='<div class="center">'+escape(a.error||(waiting?'等待发言':'本轮未发言'))+'</div>'
+  }else if(works.has(a)&&(a.state==='unrecorded'||(a.state==='error'&&a.error?.startsWith('SVG 含不支持')))){
+    content='<div class="answer">已从本场文件夹找回作品，可直接预览和下载。</div>'+workHTML(a,id)
   }else if(a.state==='unrecorded'){
     content='<div class="center">存档中没有此席位的公开回答</div>'
   }else if(a.state==='away'){
@@ -590,14 +774,14 @@ function seatHTML(r,id){
   }else if(published(r,id)){
     content='<div class="answer">'+prose(a.text)+'</div>'+workHTML(a,id)
     if(publishPlans.has(a))content+=button('reviewPush','核对并推送到 GitHub','secondary')
-    const status=a.manual?'手动录入':a.sync
+    const status=a.manual?'手动录入':r.project&&a.sync==='部分完成'?'部分完成':r.project?'创作模式':a.sync
     extra=(status?'<em>'+escape(status)+'</em>':'')+button('read',icon('volume')+'朗读','link')+button('copy',icon('copy')+'复制','link')
   }else if(a.state==='done'){
     content='<div class="center">'+icon('hand')+'已准备好，等你点名'+button('reveal','请'+label+'发言','secondary')+'</div>'
   }else if(r.source){
     content='<div class="center">'+escape(a.error||'上次总结已中断。')+button('repeatSummary','重新选择聊天','secondary')+'</div>'
   }else{
-    if(r.project)content='<div class="center">'+escape(a.error||'执行中断')+'<br>文件可能已更改，请先检查项目。'+button('projectRetry','放回输入框','secondary')+'</div>'
+    if(r.project)content='<div class="center">'+escape(a.error||'执行中断')+'<br>请先检查本场工作区中的作品。'+button('projectRetry','放回输入框','secondary')+'</div>'
     else {
     const legacy=id==='agy'&&a.error?.startsWith('Gemini 受到权限限制')
     const textRetry=id==='agy'&&!r.flow&&!r.images?.length&&(legacy||a.toolBlocked)
@@ -607,6 +791,7 @@ function seatHTML(r,id){
       button('ask','重试',textRetry?'link':'secondary')+button('manual','手动传话',textRetry?'link':'secondary')+'</div></div>'
     }
   }
+  if(a.previous&&a.state!=='done')content+='<details class="priorReply"><summary>查看插话前的回答</summary><div class="answer">'+prose(a.previous)+'</div></details>'
   const role=roleFor(r,id)
   return '<section class="seat '+id+'"><div class="seatHead"><span class="face '+id+'">'+number+'</span><b>'+names[id]+'</b><div class="space"></div>'+extra+'</div>'+
     (role?'<div class="seatRole">'+escape(role)+'</div>':'')+content+usageLink(r,id,icon)+'</section>'
@@ -642,7 +827,7 @@ function setStars(rounds,value){
 function roundHTML(r,i){
   const stamp=new Date(r.created).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
   const split=r.exchange?r.question.indexOf('\n'):-1
-  const label=(r.inherited?'来自原会 · ':'')+(r.project?'工作 · ':'')+(split>=0?escape(r.question.slice(0,split)):flowName(r.flow)||(r.reviewId?'互相印证':replyModes[r.mode]||modes[r.mode]))
+  const label=(r.inherited?'来自原会 · ':'')+(r.project||r.creation?'创作 · ':'')+(split>=0?escape(r.question.slice(0,split)):flowName(r.flow)||(r.reviewId?'互相印证':replyModes[r.mode]||modes[r.mode]))
   const extra=r.source?' · Codex 聊天总结':r.omitted&&!ids.some(id=>r.answers[id].sync)?' · 已精简 '+r.omitted+' 轮较早发言':''
   const folded=r.folded&&peekRound!==r.id
   const heading='<article data-round="'+r.id+'"'+(folded?' class="folded"':'')+'><div class="roundHead">'+
@@ -657,15 +842,21 @@ function roundHTML(r,i){
   if(hidden.length===2) controls+=btn('revealBoth','两位一起发言','secondary')
   if(both&&!r.flow&&!busy(meeting)) controls+=btn('review',icon('compare')+'互相印证','secondary')
   controls+=btn('decision',r.decision?'修改定论':'记下定论','link')+btn('brief','本轮资料','link')
+  if(r.flow?.kind==='handoff'&&published(r,'codex')){
+    controls=(r.handoffPath?btn('copyHandoff',icon('copy')+'复制给客户端','secondary')+btn('openHandoff','打开所在文件夹','link')
+      :btn('saveHandoff','保存交接单到工作区','secondary'))+controls
+  }
   const participants=r.flow&&r.mode!=='both'?[r.mode]:ids
-  return heading+quoteQuestion(r.question.slice(split+1))+
+  const [question,...notes]=r.question.slice(split+1).split(interjectionMark)
+  return heading+quoteQuestion(question)+
+    notes.map(note=>'<div class="interjection"><b>'+icon('hand')+'小乐 插话</b><span>'+escape(note)+'</span></div>').join('')+
     (r.images?.length?'<div class="pictureStrip" aria-label="本轮附图">'+pictureStrip(r.images)+'</div>':'')+
     (r.documents?.length?'<div class="docStrip" aria-label="本轮文档">'+docStrip(r.documents)+'</div>':'')+
     '<div class="pair'+(participants.length===1?' solo':'')+'">'+participants.map(id=>seatHTML(r,id)).join('')+'</div><div class="roundActions">'+controls+'</div>'+
     (r.decision?'<div class="decision"><b>主持人定论</b>'+escape(r.decision)+'</div>':'')+'</article>'
 }
 function toggleFold(r,row){
-  if(!r.folded&&ids.some(id=>r.answers[id].state==='working'))return toast('本轮正在进行，结束后再折叠。')
+  if(!r.folded&&ids.some(id=>pendingAnswer(r.answers[id])))return toast('本轮正在进行，结束后再折叠。')
   const i=meeting.rounds.indexOf(r),previous=row.previousElementSibling
   const top=row.getBoundingClientRect().top
   if(peekRound===r.id)peekRound=null
@@ -869,6 +1060,124 @@ function panel(title,body,okText='',onOk=null){
   popupAction=onOk
   if(!dialog.open) dialog.showModal()
 }
+function refreshQueues(){
+  for(const id of ids){
+    const badge=$('.queueBadge[data-seat='+id+']'),count=queueFor(meeting,id).length
+    const active=meeting.rounds.some(r=>ordinary(r)&&r.answers[id].state==='working')
+    badge.hidden=!active&&!count
+    badge.querySelector('span').textContent=count>99?'99+':String(count)
+    badge.title=names[id]+' 任务队列 · '+count+' 项等待'
+  }
+  const v=queueView
+  if(!v||!v.root.isConnected||v.drag)return
+  const {m,id,root,edit}=v
+  const list=queueFor(m,id)
+  const current=m.rounds.find(r=>r.answers[id].state==='working')
+  const tag=r=>'第 '+(m.rounds.indexOf(r)+1)+' 轮'+(r.project||r.creation?' · 创作':'')+(r.images?.length?' · 附图 '+r.images.length:'')+(r.documents?.length?' · 附件 '+r.documents.length:'')
+  const summary=r=>'<p title="'+escape(taskText(r,id))+'">'+escape(taskText(r,id))+'</p>'
+  root.querySelector('.queueCurrent').innerHTML=current?
+    '<div><b>执行中</b> · '+tag(current)+summary(current)+'</div><button class="small" data-op="stop" data-ref="'+current.id+'">停止</button>':
+    '<div>'+(edit?'正在修改，轮到这项时会等待你保存或放弃修改。':'当前没有执行中的任务。')+'</div>'
+  root.querySelector('.queueCount').textContent='排队中 · '+list.length
+  const body=root.querySelector('.queueList')
+  if(edit){
+    if(body.querySelector('textarea'))return
+    body.innerHTML='<div class="queueEdit"><label for="queueText">修改'+tag(edit)+' · 仅对 '+names[id]+' 生效</label>'+
+      '<textarea id="queueText" rows="6" maxlength="'+maxQuestion+'"></textarea>'+
+      '<small role="status">保留原附件和任务类型。保存前不会发送这一项。</small>'+
+      '<div><button class="link" data-op="discard">放弃修改</button><button class="primary" data-op="save">保存修改</button></div></div>'
+    const field=body.querySelector('textarea')
+    field.value=taskText(edit,id);field.focus();field.setSelectionRange(field.value.length,field.value.length)
+    return
+  }
+  body.innerHTML=list.map((r,i)=>{
+    const action=(op,name,content,disabled=false)=>'<button data-op="'+op+'" title="'+name+'" aria-label="'+name+'"'+(disabled?' disabled':'')+'>'+content+'</button>'
+    return '<li draggable="true" data-ref="'+r.id+'"><span class="queueGrip" title="拖动排序">'+icon('grip')+'</span>'+
+      '<div class="queueDetail"><div class="queueMeta"><b>'+(i+1)+'</b>'+tag(r)+'</div>'+summary(r)+
+      '<div class="queueOps">'+action('top','置顶',icon('toTop')+'置顶',!i)+action('up','上移',icon('chevron'),!i)+
+        action('down','下移',icon('chevron'),i===list.length-1)+action('edit','修改',icon('edit')+'修改')+
+        action('cancel','取消排队','取消')+'</div></div></li>'
+  }).join('')||'<li class="queueEmpty">没有排队任务</li>'
+}
+function openQueue(m,id){
+  panel(names[id]+' 任务队列','<section id="taskQueue"><div class="queueCurrent" aria-live="polite"></div>'+
+    '<div class="queueLabel"><b class="queueCount"></b><small>拖动排序，仅影响 '+names[id]+'</small></div>'+
+    '<ol class="queueList"></ol></section>')
+  const root=$('#taskQueue')
+  $('#dialog-title').insertAdjacentHTML('afterbegin','<span class="face '+id+'">'+(id==='codex'?'01':'02')+'</span>')
+  $('#actions button').textContent='完成'
+  const v=queueView={m,id,root,edit:null,drag:null}
+  function finishEdit(){
+    v.edit=null
+    $('#actions').hidden=false
+    advanceSeat(m,id);refreshQueues()
+  }
+  dialog.addEventListener('close',()=>{
+    if(queueView!==v)return
+    queueView=null
+    $('#actions').hidden=false
+    advanceSeat(m,id)
+  },{once:true})
+  root.addEventListener('click',async e=>{
+    const button=e.target.closest('[data-op]')
+    if(!button||button.disabled)return
+    e.stopPropagation()
+    const op=button.dataset.op
+    if(op==='discard')return finishEdit()
+    if(op==='save'){
+      try{
+        const row=v.edit,text=$('#queueText').value
+        editQueued(m,row,id,text)
+      }
+      catch(err){root.querySelector('.queueEdit small').textContent=err.message;return}
+      finishEdit();render();return
+    }
+    const key=button.closest('[data-ref]')?.dataset.ref
+    const r=m.rounds.find(row=>row.id===key),a=r?.answers[id]
+    if(!a)return
+    if(op==='stop'&&a.state==='working')return controllers.get(a)?.abort()
+    if(a.state!=='queued')return
+    const i=queueFor(m,id).indexOf(r)
+    if(op==='cancel')cancelQueued(m,r,id)
+    else if(op==='edit'){
+      v.edit=r
+      $('#actions').hidden=true
+      refreshQueues()
+    }else if(op==='top'||op==='up'||op==='down')moveQueued(m,id,r,op==='top'?0:i+(op==='up'?-1:1))
+  })
+  const dragRow=e=>e.target.closest('li[draggable]')
+  root.addEventListener('dragstart',e=>{
+    const item=dragRow(e)
+    if(!item||e.target.closest('button'))return e.preventDefault()
+    v.drag=queueFor(m,id).find(r=>r.id===item.dataset.ref)
+    if(!v.drag)return e.preventDefault()
+    e.dataTransfer.effectAllowed='move'
+    e.dataTransfer.setData('application/x-leyou-task',v.drag.id)
+    item.classList.add('dragSource')
+  })
+  root.addEventListener('dragover',e=>{
+    const row=dragRow(e)
+    if(!v.drag||!row)return
+    e.preventDefault();e.dataTransfer.dropEffect='move'
+    for(const item of root.querySelectorAll('.dropTarget'))item.classList.remove('dropTarget')
+    if(row.dataset.ref!==v.drag.id)row.classList.add('dropTarget')
+  })
+  function finishDrag(){
+    if(!v.drag)return
+    v.drag=null
+    advanceSeat(m,id);refreshQueues()
+  }
+  root.addEventListener('drop',e=>{
+    if(!v.drag)return
+    e.preventDefault()
+    const key=dragRow(e)?.dataset.ref
+    const index=queueFor(m,id).findIndex(r=>r.id===key)
+    if(index>=0)moveQueued(m,id,v.drag,index)
+    finishDrag()
+  })
+  root.addEventListener('dragend',finishDrag)
+  refreshQueues()
+}
 const prefKey=id=>'leyou-meeting.settings.'+id
 const preferences={},unsaved=new Set()
 const catalogKey='leyou-meeting.agy.catalog'
@@ -1014,12 +1323,13 @@ function employeeSettings(id){
 }
 for(const id of ids)readPreference(id)
 window.addEventListener('storage',e=>{
+  if(e.key===null||e.key===shortcutKey)readShortcut()
   if(e.key===null||e.key===catalogKey){catalog=readCatalog();drawPreference('agy')}
   for(const id of ids)if(e.key===null||e.key===prefKey(id))readPreference(id)
 })
 function connection(){
   panel('接入与使用说明','<div id="connection">'+ids.map(id=>'<p><b>员工'+seats[id]+' · '+names[id]+'</b>　'+(statuses[id]?.message||'正在检测')+'</p>').join('')+
-   btn('refresh','重新检测','secondary')+'</div><h3>登录与员工设置</h3><p>沿用本机命令行的登录。若二号未接入，请右键托盘图标，点「指定二号命令行」选择本机 agy.exe，或安装 Antigravity CLI。源码启动可在程序目录运行 npm run login:gpt 或 npm run login:gemini。桌面版若登录过期，右键托盘图标，选择「登录一号 GPT」或「登录二号 Gemini」，完成后重新检测。点击左侧员工可分别设置思考强度，GPT 还可开启快速模式。设置自动保存，从该员工下一次发言开始生效。</p><h3>本场工作区</h3><p>当天第一场使用日期目录，后续会议各用按时间命名的子目录。点击「会议资料」可复制本场路径。两位员工共用本场目录，普通讨论按需只读查阅。</p><h3>引用发言</h3><p>选中讨论中的文字，点击「添加到对话」。可以添加多段引用，写好问题后再发送。点击已发送引用的来源可回看原文。</p><h3>工作模式</h3><p>点击「工作模式」授权本场目录或选择已有项目，之后直接点名发送。两人共用目录，依次执行。本场授权在重启后继续有效，点击「关闭」撤销。普通讨论、通话、自动讨论和独立评审不会自动获得写入权限。GitHub 推送需另行确认。</p>'+
+   btn('refresh','重新检测','secondary')+'</div><h3>登录与员工设置</h3><p>沿用本机命令行的登录。若二号未接入，请右键托盘图标，点「指定二号命令行」选择本机 agy.exe，或安装 Antigravity CLI。源码启动可在程序目录运行 npm run login:gpt 或 npm run login:gemini。桌面版若登录过期，右键托盘图标，选择「登录一号 GPT」或「登录二号 Gemini」，完成后重新检测。点击左侧员工可分别设置思考强度，GPT 还可开启快速模式。设置自动保存，从该员工下一次发言开始生效。</p><h3>本场工作区</h3><p>新会议按日期、时间分别建文件夹，旧会议沿用原目录。点击「工作区」可打开本场文件夹，按日期查看记录、资料、两人的成果和定稿。</p><h3>引用发言</h3><p>选中讨论中的文字，点击「添加到对话」。可以添加多段引用，写好问题后再发送。点击已发送引用的来源可回看原文。</p><h3>创作模式</h3><p>普通聊天可保持创作模式关闭。需要做文件时开启，GPT 和 Gemini 可并行制作各自的草稿。作品默认只保存在本场独立工作区。需要参考源码时进入「高级设置」关联项目。本场设置重启后保留，关闭后再次开启默认独立创作。到「工作区」勾选成果，点击「设为定稿」。如要写回原项目，点击「应用到项目」，核对路径并确认。覆盖前会备份原件。点击「关闭」撤销本场授权。普通讨论、通话、自动讨论和独立评审不会自动获得写入权限。GitHub 推送需另行确认。Gemini 的终端命令若受限，会议室会保留可核验的文件。「本机已读回」只确认内容已保存，其他验证是否通过请看回复。</p>'+
    '<h3>怎么让两位直接讨论？</h3><p>在输入框上方设置「专家身份」，再选「自由讨论」或「辩论模式」。每轮两人依次各说一次。可以插话、暂停或提前结束，切换会议后需要手动继续。辩论最后由你记下定论。</p>'+
    '<p>想换个思路时，点某轮右上角的「分支」，把截至该轮的公开记录带到新会议。附件可选复制，两场后续讨论独立保存。</p>'+
    '<h3>怎么查找以前的讨论？</h3><p>点击左侧「全局搜索」或按 Ctrl + K，搜索当前浏览器中各场会议的标题、提问、公开回答、定论和附件名。左侧「星标收藏」汇集各场会议的重点。点标题左侧的列表图标查看本场大纲，点结果可回到原轮次。</p>'+
@@ -1027,7 +1337,7 @@ function connection(){
    '<p>每轮最多 6 张 PNG、JPEG 或 WebP，单张最大 8 MB。图片和文档合计最大 16 MB。发送时原件保存到共享目录，受邀者会收到本轮图片和提取的正文。补请另一位会重新附上，后续讨论只同步公开文字。请勿附上敏感内容。</p>'+
    '<h3>怎么使用语音？</h3><p>按住麦克风说话，松开转文字，也可点一下开始、再点一下结束。开头说「GPT」或「Gemini」并稍作停顿，确认点名和文字后再发送。点回答旁的「朗读」可单独听，顶部「语音」可试听、选语速、开启自动播报。录音和播报都在本机处理，不额外调用两位员工。按 Esc 取消听写或停止播报。</p>'+
    '<h3>怎么委派任务？</h3><p>点击顶部「委派任务」，填写目标并分别选择派工、执行、验收的思考强度。默认 Gemini 用中档派工、GPT 用极高档执行、Gemini 用高档全文精审。最多审核两轮，通过即结束。可互换角色或调整轮数。返工沿用执行档位，复审沿用验收档位。达到上限仍未通过时交给 小乐 裁决。</p>'+
-   '<h3>怎么请二号评审？</h3><p>先用「整理纪要」请 GPT 梳理公开讨论，再用「邀请二号评审」把选定的纪要和建议交给 Gemini 独立判断。点「交叉印证」，双方会收到同一份纪要和评审意见，各自回应分歧。每一步单独确认。</p>'+
+   '<h3>怎样交给客户端继续执行？</h3><p>点击「执行交接单」，GPT 会根据会议资料、公开发言和定论整理一次。本机补入定论原文、定稿清单和关联路径，保存到本场工作区。点「复制给客户端」粘贴到客户端即可。再次生成保留旧版，删除会议不会删除已生成的文件。</p><h3>怎么请二号评审？</h3><p>先用「整理纪要」请 GPT 梳理公开讨论，再用「邀请二号评审」把选定的纪要和建议交给 Gemini 独立判断。点「交叉印证」，双方会收到同一份纪要和评审意见，各自回应分歧。每一步单独确认。</p>'+
    '<h3>怎么带入 Codex 客户端的聊天？</h3><p>输入「GPT，帮我总结客户端中，方案讨论的全部内容」，也可以把「方案讨论」换成「工作计划项目」。查找后核对标题和预计用量，确认才发给 GPT。下一轮就能请 Gemini 讨论摘要。</p>'+
    '<h3>同一场会议怎么续聊？</h3><p>GPT 和 Gemini 各自续聊。只问一位时，另一位等受邀时才补看新增的公开内容。未公开的回答不会用于后续讨论或纪要。点「本轮资料」可查看发送范围。</p>'+
    '<p>会话过长、切换工作区或部分设置、替换资料、原会话不可用时，会用公开记录衔接。较早的长记录在本机提取摘要，无需额外调用模型。新会议单独开始。</p>'+
@@ -1099,7 +1409,7 @@ function showWorkspace(title,source){
   }).catch(e=>{path.textContent=e.message})
 }
 function context(){
-  panel('会议资料','<p>下次提问时一起发送给受邀成员。只添加你愿意分享的文字。</p><textarea id="notes" maxlength="'+maxContext+'" rows="11" placeholder="项目背景、已定事项、约束条件…"></textarea><div class="row"><label class="secondary">追加文本文件<input type="file" hidden accept=".txt,.md" id="import"></label><small id="count"></small></div>','保存资料',()=>{meeting.context=$('#notes').value.trim();save();render()})
+  panel('会议资料','<p>下次提问时一起发送给受邀成员。只添加你愿意分享的文字。</p><textarea id="notes" maxlength="'+maxContext+'" rows="11" placeholder="项目背景、已定事项、约束条件…"></textarea><div class="row"><label class="secondary">追加文本文件<input type="file" hidden accept=".txt,.md" id="import"></label><small id="count"></small></div>','保存资料',()=>{meeting.context=$('#notes').value.trim();save();render();void modeRequest(meeting,'notes',{text:meeting.context}).catch(e=>toast(e.message))})
   const created=Date.now()
   if(!histories.has(meeting.id))rememberView((onHome?'home:':'new:')+meeting.id)
   showWorkspace('本场共享工作区',api('/workspace',{created,space:workspaceRef(meeting,created)}))
@@ -1342,6 +1652,7 @@ function renderWorkflow(){
     !notes.length||rounds.slice(notes[0]).some(r=>!r.flow||r.flow.kind==='task')?'organize':
     reviews.length&&rounds[reviews[0]-1].flow.from===notes[0]?'compare':'assess'
   const states={
+    handoff:[supportsWork&&rounds.some(r=>r.decision||r.flow?.kind!=='handoff'&&ids.some(id=>published(r,id))),'一键生成《执行交接单》 · 调用 GPT 一次，保存至本场工作区',supportsWork?'请先公开回答或记下定论':'请从托盘大退后重新打开会议室'],
     organize:[ready,'请 GPT 整理本场公开讨论','请先公开回答或记下定论'],
     assess:[notes.length,'挑选一份纪要，请 Gemini 独立评审','请先整理纪要'],
     compare:[reviews.length,'双方分别核对纪要和评审意见','请先邀请二号评审']
@@ -1359,6 +1670,40 @@ function renderWorkflow(){
   $('#flowHint').title=$('#flowHint').textContent
 }
 
+function startHandoff(){
+  if(!supportsWork)return toast('请从托盘大退后重新打开会议室。')
+  if(busy(meeting)||call.active)return toast('请等本轮结束后生成。')
+  try{startFlow(handoffRound(meeting))}catch(e){toast(e.message)}
+}
+function handoffSource(m,r){
+  const through=m.rounds.indexOf(r)
+  if(through<1)throw Error('缺少可交接的公开记录。')
+  const decisions=[],days=new Map()
+  for(const [i,row] of m.rounds.slice(0,through).entries()){
+    if(row.decision?.trim())decisions.push({n:i+1,text:row.decision})
+    if(row.inherited||row.created>r.created)continue
+    const day=new Date(row.created).toDateString()
+    if(!days.has(day))days.set(day,{created:row.created,space:row.space})
+  }
+  return {created:r.created,space:r.space,title:m.title,through,decisions,days:[...days.values()]}
+}
+async function handoffBrief(m,r){
+  const {names}=await modeRequest(m,'handoffInfo',handoffSource(m,r))
+  // Keep local paths and unmentioned filenames out of the model input.
+  const known=names.filter(name=>r.brief.includes(name)).slice(0,40)
+  const prefix='【本机核对】本场最终定稿目录内有 '+names.length+' 个文件。'+(known.length?'已定稿且在讨论中提到的文件名为 '+JSON.stringify(known)+'。':'')+'定稿内容未经本次核验，文件清单将另附。\n\n'
+  return prefix.length+r.brief.length<=limit?prefix+r.brief:'已核对定稿文件数 '+names.length+'，详见另附清单。\n'+r.brief
+}
+async function storeHandoff(m,r){
+  if(!published(r,'codex'))throw Error('请先完成交接整理。')
+  const file=await modeRequest(m,'handoff',{...handoffSource(m,r),
+    report:r.answers.codex.text,omitted:!!r.omitted})
+  r.handoffPath=file.path
+  if(m===meeting)toast('《执行交接单》已保存，可复制给客户端。')
+}
+function handoffMessage(path){
+  return '请先读取这份《执行交接单》并核对定稿，按已确认的范围继续执行。遇到版本不明或需要额外授权的操作，请先向我确认。\n'+path
+}
 function organizeDialog(){
   if(busy(meeting))return
   let r
@@ -1414,17 +1759,26 @@ function startFlow(r){
   appendRound(r)
 }
 
-async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null){
+async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null,restarting=false){
   const a=r.answers[id]
   if(r.project&&(!projectRuns.has(r)||r.mode!=='both'&&id!==r.mode))return
   if(r.flow&&r.mode!=='both'&&id!==r.mode)return
-  if(!['error','away','ready'].includes(a.state))return
+  const queued=a.state==='queued'
+  if(!queued&&!['error','away','ready'].includes(a.state))return
+  if(!queued&&occupied(m,id))return toast(names[id]+' 正在处理其他任务，请等完成后再补请。')
+  // Capture the prefix at dispatch so later submissions cannot invalidate an
+  // in-flight seat's cursor. A historical retry still uses an independent turn.
+  const concurrent=ordinary(r)&&(queued||r===m.rounds.at(-1))&&!phone
+  const prefix=concurrent?m.rounds.slice(0,m.rounds.indexOf(r)):null
+  const frame=r.frame
+  delete a.queueRank
   if(m===meeting&&a.visible)voice.warm(id)
   const settings=preferences[id]
   const ctrl=new AbortController()
   const cancel=()=>ctrl.abort()
   phone?.signal.addEventListener('abort',cancel,{once:true})
   controllers.set(a,ctrl)
+  if(r.project)startedWork.set(a,Date.now())
   a.state='working';delete a.error;delete a.toolBlocked
   save(m);if(m===meeting)render()
   try{
@@ -1443,8 +1797,8 @@ async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null){
     }
     if(r.project){
       const project=projectRuns.get(r)
-      if(!project||project!==workInfo(m)?.grant)throw Error('工作授权已变更，请重新发送任务。')
-      const brief=r.brief
+      if(!project||project!==workInfo(m)?.grant)throw Error('创作授权已变更，请重新发送任务。')
+      const brief=queued||r.seatQuestions?makeRound({rounds:queued?m.rounds.slice():m.rounds.slice(0,m.rounds.indexOf(r)),context:frame?.context||''},taskText(r,id),id,null,queued?{n:m.rounds.indexOf(r)+1,id}:null).brief:r.brief
       const result=await meteredApi(m,r,'/speak',{id,project,meetingId:m.id,brief,settings,review:false,created:r.created,space:r.space,
         ...(r.images?.length?{images:r.images,imageMeeting:m.id}:{}),
         ...(r.documents?.length?{documents:r.documents,documentMeeting:m.id}:{})},ctrl.signal)
@@ -1453,7 +1807,7 @@ async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null){
         works.set(a,result.artifacts)
         await renderPngs(m,r,id,result.artifacts)
       }
-      recordTurn(m,r,id,{kind:'工作模式'},result)
+      recordTurn(m,r,id,{kind:result.partial?'部分完成':'创作模式'},result)
       return
     }
     if(r.source){
@@ -1471,26 +1825,63 @@ async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null){
       throw new Error('总结未完成，请重新选择聊天。')
     }
     if(r.flow&&r.flow.kind!=='minutes'){
-      const result=await meteredApi(m,r,'/evaluate',{id,kind:r.flow.kind,brief:r.brief,settings},ctrl.signal)
+      const brief=r.flow.kind==='handoff'?await handoffBrief(m,r):r.brief
+      const result=await meteredApi(m,r,'/evaluate',{id,kind:r.flow.kind,brief,settings},ctrl.signal)
       recordTurn(m,r,id,{kind:flowName(r.flow)},result)
+      if(r.flow.kind==='handoff'){
+        try{await storeHandoff(m,r)}
+        catch(e){if(m===meeting)toast('交接正文已保留，文件保存失败。'+e.message)}
+      }
       return
     }
-    const buildPacket=reset=>speakerPacket(r,id,continuity?packetFor(m,r,id,reset):{brief:r.brief},r.exchange?m.program?.notes:'')
+    // A waiting seat receives earlier public replies available when it actually
+    // starts, never the other seat's response from its own round or future tasks.
+    let turn=r,session=m
+    if(concurrent){
+      const queueHistory=queued?m.rounds.slice():undefined
+      const fresh=queued||r.seatQuestions?makeRound({rounds:queueHistory??prefix,context:frame?.context||''},
+        taskText(r,id),id,null,queued?{n:prefix.length+1,id}:null):null
+      turn={...r,frame:fresh?.frame??frame,brief:fresh?.brief??r.brief,omitted:fresh?.omitted??r.omitted}
+      session={id:m.id,rounds:[...prefix,turn],links:m.links??={},queueHistory}
+    }else if(r.seatQuestions){
+      turn={...r,brief:makeRound({rounds:m.rounds.slice(0,m.rounds.indexOf(r)),context:frame?.context||''},taskText(r,id),id).brief}
+    }
+    const buildPacket=reset=>speakerPacket(turn,id,continuity?packetFor(session,turn,id,reset):{brief:turn.brief},r.exchange?m.program?.notes:'')
     let packet=buildPacket(false)
     const send=()=>meteredApi(m,r,'/speak',{id,brief:packet.brief,meetingId:packet.meetingId,ticket:packet.ticket,
+      ...(r.creation?{creation:true,owner:m.id}:{}),
       ...(phone?{call:true}:{}),
       ...(r.exchange?{exchange:true}:{}),
       ...(id==='agy'?{supplement:r.mode==='codex',textOnly}:{}),
       ...(r.images?.length?{images:r.images,imageMeeting:m.id}:{}),
       ...(r.documents?.length?{documents:r.documents,documentMeeting:m.id}:{}),
       organize:r.flow?.kind==='minutes',review:!!r.reviewId,settings,created:r.created,space:r.space},ctrl.signal)
-    let result=await send()
+    let result
+    // The browser aborts immediately, but the server may still be closing the
+    // old CLI. Retry only a preflight conflict that never reached the provider.
+    for(let attempt=0;;attempt++){
+      if(ctrl.signal.aborted)throw new Error('已停止。')
+      try{result=await send();break}
+      catch(e){
+        if(!(restarting||queued)||e.status!==409||!e.message.startsWith('该席位正在另一轮发言')||attempt>=20)throw e
+        await new Promise(resolve=>setTimeout(resolve,Math.min(500,100*(attempt+1))))
+      }
+    }
+    if(ctrl.signal.aborted)throw new Error('已停止。')
     if(result.reset&&packet.ticket){
       // The local server rejected the ticket without starting a CLI request.
       packet=buildPacket(true)
       result=await send()
     }
-    recordTurn(m,r,id,packet,result)
+    if(ctrl.signal.aborted)throw new Error('已停止。')
+    if(result.artifacts){
+      works.set(a,result.artifacts)
+      await renderPngs(m,r,id,result.artifacts)
+      if(ctrl.signal.aborted)throw new Error('已停止。')
+    }
+    if((queued||r.seatQuestions)&&packet.brief!==r.brief)packet.custom=true
+    recordTurn(session,turn,id,packet,result)
+    delete a.previous
   }catch(e){
     if(chatKey)void dropChat(chatKey)
     a.state='error';a.error=ctrl.signal.aborted?'已停止。':e.message
@@ -1499,7 +1890,10 @@ async function ask(m,r,id,workspace,chatKey,textOnly=false,phone=null){
   finally{
     phone?.signal.removeEventListener('abort',cancel)
     controllers.delete(a)
+    if(r.answers[id]!==a){save(m,r);return}
+    if(r!==m.rounds.at(-1)&&!ids.some(key=>r.answers[key].state==='queued'))delete r.frame
     save(m,(published(r,id)||r.usage?.length)&&r)
+    advanceSeat(m,id)
     if(m===meeting)render();else history()
     if(phone){
       if(!phone.signal.aborted&&m===meeting)await phone.reply(id,published(r,id)?a.text:null)
@@ -1581,7 +1975,7 @@ function workHTML(a,id){
   const out=works.get(a)
   if(!out)return ''
   const files=out.files.filter(f=>!f.endsWith('.png')||!out.files.includes(f.slice(0,-4)+'.svg'))
-  return '<div class="works"><div><b>创作成果 · '+files.length+'</b><button class="link" data-action="applyWorks" data-seat="'+id+'">应用到项目</button><button class="link" data-action="copyWorks" data-seat="'+id+'" title="'+escape(out.dir)+'">'+icon('copy')+'复制目录</button></div>'+
+  return '<div class="works"><div><b>创作成果 · '+files.length+'</b><button class="link" data-action="applyWorks" data-seat="'+id+'">挑选定稿</button><button class="link" data-action="copyWorks" data-seat="'+id+'" title="'+escape(out.dir)+'">'+icon('copy')+'复制目录</button></div>'+
     '<section>'+files.map(f=>'<button data-seat="'+id+'" data-work="'+escape(f)+'" title="'+escape(f)+'">'+
       (/\.(svg|png)$/.test(f)?'<img alt="作品预览">':icon('file'))+'<span>'+escape(f)+'</span></button>').join('')+
     '</section>'+(out.warning?'<small>'+escape(out.warning)+'</small>':'')+'</div>'
@@ -1843,8 +2237,7 @@ function reviewPush(m,r,a){
       popupAction=null
       api('/project-push',{token:plan.token,confirm:true}).then(result=>'已验证 GitHub 远端提交 · '+result.url,e=>'推送提示 · '+e.message).then(note=>{
         box.textContent=note
-        a.text+='\n\n'+note
-        save(m,r)
+        if(r){a.text+='\n\n'+note;save(m,r)}
         if(m===meeting)render()
       })
       render()
@@ -1865,25 +2258,132 @@ async function reloadWork(m){
   const entry={loading:true,mode:workInfo(m)}
   workState.set(m,entry)
   try{
-    const {mode}=await modeRequest(m,'read')
-    if(workState.get(m)===entry)workState.set(m,{mode})
+    const state=await modeRequest(m,'read')
+    if(workState.get(m)===entry)workState.set(m,state)
   }catch(e){
     if(workState.get(m)===entry)workState.set(m,{error:e.message})
   }
   if(m===meeting)updateComposer()
 }
+// Files stay in the meeting. Only a reviewed, one-use plan can update the linked project.
+function studioPanel(m=meeting,r=null,id=null,tab=r?'round':'codex',checked=[]){
+  if(m!==meeting)return
+  if(!supportsWork)return toast('请从托盘大退并重新打开会议室。')
+  const created=r?.created||Date.now(),space=r?r.space:workspaceRef(m,created)
+  const round=id&&r?workRef(m,r,id):undefined
+  const request=(action,extra={})=>modeRequest(m,action,{created,space,round,...extra})
+  const labels={round:'本轮作品',codex:'GPT 成果',agy:'Gemini 成果',final:'最终定稿',inputs:'会议资料',notes:'会议记录',handoff:'交接单'}
+  const active=workInfo(m),linked=active&&!active.local
+  const days=new Map()
+  for(const row of [...m.rounds].reverse())if(!row.inherited&&!days.has(new Date(row.created).toDateString()))days.set(new Date(row.created).toDateString(),row)
+  const dates=[null,...Array.from(days.values()).filter(row=>new Date(row.created).toDateString()!==new Date().toDateString())]
+  panel('会议工作区','<div class="fileDesk"><div class="deskHead"><select aria-label="工作区日期" id="deskDate">'+dates.map((row,i)=>'<option value="'+i+'" '+(new Date(row?.created||Date.now()).toDateString()===new Date(created).toDateString()?'selected':'')+'>'+(i?new Date(row.created).toLocaleDateString():'今天')+'</option>').join('')+'</select><button class="link" id="deskCopy" disabled>复制目录</button><button class="secondary" id="deskOpen" disabled>打开文件夹</button></div><small id="deskPath">正在读取…</small><div class="deskHead"><span id="deskLink">'+(linked?'参考 · '+escape(active.root):'本场独立工作区')+'</span><button id="deskSettings" class="secondary">高级设置</button></div><div class="deskTabs"></div><div class="deskFiles"></div><small class="deskNote" role="status"></small></div>','关闭',()=>{})
+  const box=$('.fileDesk'),actions=$('#actions'),files=box.querySelector('.deskFiles'),tabs=box.querySelector('.deskTabs'),note=box.querySelector('.deskNote')
+  const alive=()=>m===meeting&&dialog.open&&box.isConnected
+  const close=()=>{actions.innerHTML=btn('close','关闭','secondary')}
+  close()
+  $('#deskDate').onchange=e=>studioPanel(m,dates[Number(e.target.value)],null,tab==='round'?'codex':tab)
+  $('#deskSettings').onclick=()=>creationSettings(()=>studioPanel(m,r,id,tab,checked))
+  const fail=e=>{if(alive())note.textContent=e.message;else toast(e.message)}
+  request('files').then(data=>{
+    if(!alive())return
+    $('#deskPath').textContent=data.path
+    $('#deskCopy').disabled=false
+    $('#deskCopy').onclick=()=>copy(data.path)
+    const open=$('#deskOpen')
+    open.disabled=false
+    open.onclick=async()=>{
+      open.disabled=true
+      try{await request('open')}catch(e){fail(e)}finally{open.disabled=false}
+    }
+    const list=data.files
+    function show(){
+      close()
+      const items=list[tab]||[],final=tab==='final',readonly=['inputs','notes','handoff'].includes(tab)
+      tabs.innerHTML=Object.keys(labels).filter(k=>list[k]).map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+labels[k]+' '+list[k].length+'</button>').join('')
+      note.textContent=readonly?'点击上方「打开文件夹」查看原件。':final?(linked?'选中定稿可调整相对路径。核对后才会写入项目。':'可复制定稿路径给客户端，或生成执行交接单。'):'选中的文件会保留为一个独立版本，原稿不会被覆盖。'
+      files.innerHTML=items.length?items.map((item,i)=>'<label class="deskFile">'+(readonly?'':'<input type="checkbox" value="'+i+'" '+(checked.includes(item.name)?'checked':'')+'>')+'<span>'+escape(item.name)+'</span>'+(item.size===undefined?'':'<small>'+Math.max(1,Math.ceil(item.size/1024))+' KB</small>')+'</label>').join(''):'<p>这里还没有文件。</p>'
+      if(tab==='handoff'){
+        note.textContent='按保存时间倒序。点击文件名复制交接指令和本机路径。'
+        if(items.length){
+          files.innerHTML=items.map((item,i)=>'<button class="link deskCopyReport" data-report="'+i+'">'+escape(item.name)+'</button>').join('')
+          for(const button of files.querySelectorAll('[data-report]'))button.onclick=()=>copy(handoffMessage(data.path+'\\'+items[button.dataset.report].name))
+        }
+      }
+      if(!items.length||readonly)return
+      const selected=()=>Array.from(files.querySelectorAll('input:checked'),input=>items[Number(input.value)].name)
+      actions.insertAdjacentHTML('beforeend','<button class="primary" id="deskAct">'+(final?linked?'应用到项目':'复制定稿路径':'设为定稿')+'</button>')
+      const act=$('#deskAct')
+      files.onchange=()=>{checked=selected();act.disabled=!checked.length}
+      files.onchange()
+      act.onclick=async()=>{
+        const chosen=selected()
+        if(!chosen.length)return
+        if(final){
+          if(!linked)return copy(chosen.map(name=>data.path+'\\最终定稿\\'+name.replaceAll('/','\\')).join('\n'))
+          return prepare(chosen)
+        }
+        act.disabled=true
+        try{
+          const done=await request('finalize',{source:tab,files:chosen})
+          if(alive())studioPanel(m,r,id,'final',done.files)
+          toast('已保存定稿，原项目未修改。')
+        }catch(e){fail(e);act.disabled=false}
+      }
+    }
+    tabs.onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;checked=[];show()}}
+    function prepare(chosen){
+      tabs.innerHTML='<b>核对目标路径</b>'
+      files.innerHTML=chosen.map(name=>'<label class="destFile">'+escape(name)+'<input type="text" value="'+escape(name.split('/').slice(1).join('/'))+'" aria-label="目标相对路径"></label>').join('')
+      note.textContent='路径相对于上方关联项目。例如 web/mark.svg。'
+      actions.innerHTML='<button class="secondary" id="deskBack">返回</button><button class="primary" id="deskPreview">预览变更</button>'
+      $('#deskBack').onclick=show
+      $('#deskPreview').onclick=async e=>{
+        const b=e.currentTarget;b.disabled=true
+        const targets=Array.from(files.querySelectorAll('input'),(f,i)=>({name:chosen[i],to:f.value.trim()}))
+        try{
+          const plan=await request('prepareApply',{grant:active.grant,files:targets})
+          if(!alive())return
+          panel('确认应用到原项目','<div class="fileDesk"><strong>'+escape(plan.root)+'</strong><div class="deskFiles">'+plan.rows.map(row=>'<div class="destFile"><small>'+escape(row.name)+'</small><b>'+row.kind+' · '+escape(row.to)+'</b><small>'+(row.oldSize===undefined?'':row.oldSize+' → ')+row.size+' 字节</small></div>').join('')+'</div><p>覆盖前会备份原件。不删除文件，不自动推送。</p><label class="rememberRoute"><input type="checkbox" id="confirmFiles">已核对项目和文件，允许写入</label><small class="deskNote"></small></div>','确认应用',()=>{
+            if(!$('#confirmFiles').checked)return false
+            const confirm=$('#actions [data-action=ok]'),status=$('.deskNote')
+            confirm.disabled=true;$('#confirmFiles').disabled=true
+            status.textContent='正在核对并写入…'
+            request('apply',{grant:active.grant,token:plan.token,confirm:true}).then(result=>{
+              if(!status.isConnected||!dialog.open)return toast('已应用 '+result.count+' 个文件。')
+              panel('已应用到项目','<p>已写入并校验 '+result.count+' 个文件。</p><p>应用记录及原文件备份</p><div class="projectTarget">'+escape(result.path)+'</div><p>'+escape(result.notice||'未推送到 GitHub。')+'</p>',result.publish?'核对推送清单':'返回工作区',()=>{
+                if(result.publish){const a={text:''};publishPlans.set(a,result.publish);reviewPush(m,null,a)}
+                else studioPanel(m,r,id,'final')
+                return false
+              })
+            }).catch(err=>{status.textContent=err.message;toast(err.message)})
+            return false
+          })
+          const confirm=$('#actions [data-action=ok]')
+          confirm.disabled=true
+          $('#confirmFiles').onchange=e=>{confirm.disabled=!e.target.checked}
+        }catch(err){fail(err);b.disabled=false}
+      }
+    }
+    show()
+  }).catch(fail)
+}
 function reflectWork(m,loading){
   const {mode,loading:waiting,error}=workState.get(m)||{}
   const toggle=$('[data-action=workMode]'),bar=$('#workBar')
   toggle.setAttribute('aria-pressed',String(!!mode))
-  toggle.title=mode?'点击关闭本场工作模式':'开启工作模式，允许制作作品和修改指定目录'
+  toggle.title=mode?'点击关闭本场创作模式':'在本场独立工作区制作文件'
   toggle.disabled=!!waiting||(!mode&&(busy(m)||loading||voice.listening||call.active))
   bar.hidden=!mode&&!error
   const folder=$('#workFolder')
-  folder.textContent=error?'授权读取失败，点击重试':mode?(mode.local?'本场创作成果':mode.root):''
-  folder.title=error||mode?.root||''
-  folder.disabled=!!waiting||busy(m)
-  $('#workScope').textContent=mode?(mode.online?'可写 · GPT 可联网':'可写 · 工具不联网'):''
+  folder.textContent=error?'授权读取失败，点击重试':mode?'本场独立工作区':''
+  folder.title=error||'查看资料、成果和定稿'
+  folder.disabled=!!waiting
+  const advanced=$('#advancedCreation'),scope=$('#workScope')
+  advanced.disabled=!!waiting||busy(m)||call.active||voice.listening
+  scope.textContent=[mode&&!mode.local?'参考 · '+mode.root.split(/[\\/]/).pop():'',mode?.online?'GPT 可联网':''].filter(Boolean).join(' · ')
+  scope.title=mode&&!mode.local?mode.root:''
+  scope.hidden=!scope.textContent
   $('#endWork').disabled=!!waiting
   $('#endWork').textContent=waiting?'核对中…':'关闭'
   if(waiting||error)$('#send').disabled=true
@@ -1900,7 +2400,7 @@ async function disableWork(m){
   updateComposer()
   try{
     await modeRequest(m,'disable')
-    workState.set(m,{mode:null})
+    workState.set(m,{mode:null,library:previous?.library,lastLink:previous?.mode?.local?'':previous?.mode?.root})
     signalWork(m)
     for(const row of m.rounds){
       if(!row.project)continue
@@ -1908,51 +2408,77 @@ async function disableWork(m){
       for(const a of Object.values(row.answers)){
         publishPlans.delete(a)
         if(a.state==='working')controllers.get(a)?.abort()
-        if(a.state==='queued'){a.state='error';a.error='工作模式已关闭，任务未执行。';delete a.queueRank}
+        if(a.state==='queued'){a.state='error';a.error='创作模式已关闭，任务未执行。';delete a.queueRank}
       }
     }
     save(m)
-    if(m===meeting){render();toast('工作模式已关闭，已写入的文件会保留。')}
+    if(m===meeting){render();toast('创作模式已关闭，会议成果和定稿已保留。')}
   }catch(e){
     workState.set(m,previous)
     toast('关闭未成功。'+e.message)
     if(m===meeting)updateComposer()
   }
 }
-function workDialog(){
-  if(!supportsWork)return toast('请在托盘大退后重新打开，加载工作模式。')
-  const m=meeting,active=workInfo(m)
-  if(workState.get(m)?.error)return void reloadWork(m)
-  if(busy(m)||call.active||voice.listening||decoding.has(m))return toast('请等本轮结束后再更换目录。')
-  panel(active?'工作模式设置':'开启工作模式',
-    '<div class="studioForm projectForm"><label>工作目录<div class="projectPath"><input type="text" id="projectPath" autocomplete="off" placeholder="留空使用本场创作成果目录"><button type="button" class="secondary" id="pickFolder">选择文件夹</button></div></label>'+
-    '<small>做图、写文档可直接用本场目录。要改已有项目，请选择该项目的文件夹。</small>'+
+async function enableCreation(m,{path='',online=false,github=false}={}){
+  const state=workState.get(m)
+  if(!supportsWork)throw Error('请从托盘大退后重新打开会议室。')
+  if(state?.loading||busy(m)||call.active||voice.listening||decoding.has(m))throw Error('请等本轮结束后再调整创作设置。')
+  workState.set(m,{...state,loading:true})
+  if(m===meeting)updateComposer()
+  let next
+  try{
+    next=await modeRequest(m,'enable',{path,previous:state?.mode?.grant||null,confirm:true,online,github:!!path&&github,smart:false})
+  }catch(e){
+    if(/其他窗口/.test(e.message))await reloadWork(m)
+    else workState.set(m,state||{})
+    if(m===meeting)updateComposer()
+    throw e
+  }
+  workState.set(m,next)
+  if(!histories.has(m.id)){
+    m.started=Date.now()
+    histories.set(m.id,m)
+    if(m===meeting){onHome=false;rememberView(m.id)}
+  }
+  save(m);signalWork(m)
+  if(m===meeting)render()
+}
+async function startCreation(){
+  const m=meeting,state=workState.get(m)
+  if(state?.error)return reloadWork(m)
+  if(state?.mode||state?.loading)return
+  try{
+    await enableCreation(m)
+    if(m===meeting)draft.focus()
+  }catch(e){toast(e.message)}
+}
+function creationSettings(after=null){
+  if(!supportsWork)return toast('请从托盘大退后重新打开会议室。')
+  const m=meeting,active=workInfo(m),state=workState.get(m),library=state?.library
+  if(state?.error)return void reloadWork(m)
+  if(state?.loading||busy(m)||call.active||voice.listening||decoding.has(m))return toast('请等本轮结束后再调整创作设置。')
+  panel('高级设置',
+    '<div class="studioForm projectForm"><div class="projectTarget">作品始终保存在本场工作区。关联项目仅供参考，应用定稿前需要你确认。</div>'+
+    '<label for="projectPath">关联项目（可选）</label><div class="projectPath"><input type="text" id="projectPath" autocomplete="off" placeholder="留空即可独立创作"><button type="button" class="secondary" id="pickFolder">选择文件夹</button></div>'+
+    (library?'<input type="search" id="filterProjects" placeholder="搜索已授权的项目"><div class="projectOptions linkOptions"></div>':'')+
+    '<div class="deskHead"><small id="linkInfo"></small><button id="unlinkProject" class="link">解除关联</button></div>'+
     '<label class="studioCheck"><input type="checkbox" id="projectOnline">允许 GPT 联网查询</label>'+
-    '<label class="studioCheck"><input type="checkbox" id="preparePush">为 GitHub 仓库准备推送清单</label>'+
-    '<small>推送前仍需单独确认。Gemini 使用文件编辑模式，部分命令需要交互授权。</small>'+
-    '<div class="projectTarget">仅限本场会议。GPT 和 Gemini 可以修改或删除所选目录内的文件。授权在刷新和重启后继续有效，直到手动关闭。请先备份重要文件。</div>'+
-    '<small class="projectError" role="alert"></small></div>',active?'保存设置':'授权并开启',()=>{
-      if(m!==meeting||busy(m)||call.active||voice.listening||workState.get(m)?.loading)return false
+    '<label class="studioCheck"><input type="checkbox" id="preparePush">应用定稿后准备 GitHub 推送清单</label>'+
+    '<small>仅本场生效，重启后保留。推送前仍需单独确认。</small>'+
+    '<small class="projectError" role="alert"></small></div>',active?'保存设置':'开启创作模式',()=>{
+      if(m!==meeting||busy(m)||ok.disabled||workState.get(m)?.loading)return false
       const path=field.value.trim().replace(/^"(.+)"$/,'$1')
-      if(!path&&github.checked){error.textContent='请先选择 GitHub 仓库根目录。';return false}
-      const previous=workState.get(m)
       form.inert=ok.disabled=true
-      error.textContent='正在核对工作目录…'
-      workState.set(m,{mode:active,loading:true})
-      updateComposer()
-      modeRequest(m,'enable',{path,previous:active?.grant||null,confirm:true,online:online.checked,github:github.checked}).then(({mode})=>{
-        workState.set(m,{mode})
-        if(!histories.has(m.id)){
-          m.started=Date.now()
-          histories.set(m.id,m)
-          if(m===meeting){onHome=false;rememberView(m.id)}
+      error.textContent='正在准备工作区…'
+      enableCreation(m,{path,online:online.checked,github:github.checked}).then(()=>{
+        const current=dialog.open&&form.isConnected
+        if(current)dialog.close()
+        if(m===meeting){
+          if(current&&after)after()
+          else draft.focus()
+          toast(path?'已关联参考项目，作品仍保存在本场。':'创作设置已保存。')
         }
-        save(m)
-        signalWork(m)
-        if(dialog.open&&form.isConnected)dialog.close()
-        if(m===meeting){render();draft.focus();toast('工作模式已开启，直接发送任务即可。')}
       }).catch(e=>{
-        workState.set(m,previous||{})
         error.textContent=e.message
         form.inert=ok.disabled=false
         if(m===meeting)updateComposer()
@@ -1961,48 +2487,88 @@ function workDialog(){
       return false
     })
   const form=$('.projectForm'),field=$('#projectPath'),online=$('#projectOnline'),github=$('#preparePush')
-  const error=$('.projectError'),ok=$('#actions [data-action=ok]')
+  const error=$('.projectError'),ok=$('#actions [data-action=ok]'),pick=$('#pickFolder')
+  const info=$('#linkInfo'),unlink=$('#unlinkProject')
   field.value=active&&!active.local?active.root:''
   online.checked=!!active?.online
   github.checked=!!active?.github
-  $('#pickFolder').onclick=async()=>{
-    const pick=$('#pickFolder')
-    pick.disabled=ok.disabled=true
+  function updatePath(){
     error.textContent=''
-    try{const chosen=await api('/project-folder',{});if(chosen.path)field.value=chosen.path}
-    catch(e){error.textContent=e.message}
-    finally{pick.disabled=ok.disabled=false}
+    const linked=!!field.value.trim()
+    unlink.hidden=!linked
+    info.textContent=linked?'本场持续关联，改动只在本场工作区起草。':'无需指定项目，可直接发送创作任务。'
+    if(!linked)github.checked=false
   }
+  if(library){
+    const search=$('#filterProjects'),list=$('.linkOptions')
+    modeRequest(m,'browse').then(({menu})=>{
+      if(!list.isConnected)return
+      function draw(){
+        const query=search.value.trim().toLowerCase()
+        const options=menu.filter(p=>(p.label+' '+p.rel).toLowerCase().includes(query))
+        list.innerHTML=options.map(p=>'<button type="button" title="'+escape(p.rel)+'" data-link-id="'+p.id+'">'+escape(p.label)+'<small>'+escape(p.rel)+'</small></button>').join('')||'<small>未找到，可直接选择文件夹。</small>'
+      }
+      search.oninput=draw;draw()
+      list.onclick=e=>{
+        const item=menu.find(p=>p.id===e.target.closest('button')?.dataset.linkId)
+        if(item){field.value=library+'\\'+item.rel;updatePath();field.scrollLeft=field.scrollWidth}
+      }
+    }).catch(e=>{list.textContent=e.message})
+  }
+  field.oninput=updatePath
+  unlink.onclick=()=>{field.value='';updatePath()}
+  pick.onclick=async()=>{
+    form.inert=ok.disabled=true
+    try{
+      const chosen=await api('/project-folder',{})
+      if(chosen.path)field.value=chosen.path
+      updatePath()
+    }catch{updatePath();error.textContent='无法打开文件夹选择框，可以直接填写路径。'}
+    finally{form.inert=ok.disabled=false}
+  }
+  github.onchange=()=>{if(github.checked&&!field.value.trim())pick.click();else updatePath()}
+  updatePath()
+  if(library)$('#filterProjects').focus()
 }
 function useWorkText(text){
   if(uploading.has(meeting))return
   if(text.length>draft.maxLength)return toast('内容太长，请精简后再试。')
   draft.value=text
   draft.dispatchEvent(new Event('input'))
-  if(!workInfo(meeting))workDialog()
+  if(!workInfo(meeting))void startCreation()
   else draft.focus()
 }
 
-function discuss(review=null,approved=null){
-  if(workState.get(meeting)?.loading||workState.get(meeting)?.error)return toast('请先核对工作模式状态。')
-  if(call.active||busy(meeting)||decoding.has(meeting)||voice.listening)return
+function discuss(review=null,approved=null,selection=null){
+  if(!supportsWork)return toast('后台仍是旧版本，请从托盘大退后重新打开会议室。')
+  if(workState.get(meeting)?.loading||workState.get(meeting)?.error)return toast('请先核对创作模式状态。')
+  if(call.active||decoding.has(meeting)||voice.listening)return
+  const pending=busy(meeting)
+  if(pending&&(review||approved||!canDispatch(meeting)))return
+  const mode=pending?dispatchMode(meeting):meeting.mode
   const withFiles=!review&&!approved&&(meeting.draftImages?.length||meeting.draftDocs?.length)
   let question=review?'请互相核对这两份发言，列出共识、关键分歧与待验证的事实。你是否会改变建议？':draft.value.trim()
-  if(withFiles&&!addressQuestion(draft.value,meeting.mode).body){
+  if(withFiles&&!addressQuestion(draft.value,mode).body){
     question=(question?question+' ':'')+(meeting.draftDocs?.length?'请概括本轮附件的要点，并指出值得注意的细节。':'请描述所附图片，指出值得注意的细节。')
   }
   if(!question)return
   const creative=!review&&!approved&&!!workInfo(meeting)
-  if(!creative&&!withFiles&&!review&&!approved&&!meeting.draftQuotes?.length&&chatRequest(question,meeting.mode))return void chooseChats(question,meeting.mode)
+  if(!creative&&!withFiles&&!review&&!approved&&!meeting.draftQuotes?.length&&chatRequest(question,mode)){
+    if(pending)return toast('导入客户端聊天需要等当前发言完成，草稿已保留。')
+    return void chooseChats(question,mode)
+  }
   let r
   if(!review&&!approved&&meeting.draftQuotes?.length){
-    if(!addressQuestion(question,meeting.mode).body)return toast('请在引用下方写下你的问题。')
+    if(!addressQuestion(question,mode).body)return toast('请在引用下方写下你的问题。')
     question=quotedText(question)
     if(question.length>draft.maxLength)return toast('问题和引用合计最多 '+draft.maxLength+' 字，请精简后发送。')
   }
-  try{r=makeRound(meeting,question,review?'both':meeting.mode,review)}
+  try{r=makeRound(meeting,question,review?'both':mode,review)}
   catch(e){if(approved)void dropChat(approved.key);toast(e.message);return false}
-  if(creative){r.project=true;projectRuns.set(r,workInfo(meeting).grant)}
+  if(creative){
+    r.project=true
+    projectRuns.set(r,workInfo(meeting).grant)
+  }
   if(withFiles)return void sendFiles(meeting,r)
   if(approved)r.source=approved.source
   if(!meeting.rounds.length&&meeting.title==='新会议')meeting.title=question.replace(/\s+/g,' ').slice(0,32)
@@ -2012,16 +2578,21 @@ function discuss(review=null,approved=null){
 function appendRound(r,chatKey,phone=null){
   peekRound=null
   starsOnly=false
-  // Only the newest round can advance the conversation. Each seat keeps its own checkpoint.
-  if(meeting.rounds.length)delete meeting.rounds.at(-1).frame
+  const last=meeting.rounds.at(-1)
+  if(last&&!ids.some(id=>last.answers[id].state==='queued'))delete last.frame
+  if(ordinary(r)&&!phone){
+    for(const id of ids)if(r.answers[id].state==='ready'&&occupied(meeting,id))r.answers[id].state='queued'
+  }
   if(!Object.hasOwn(r,'space'))r.space=workspaceRef(meeting,r.created)
   if(meeting.experts&&!r.flow&&!r.source)r.experts={...meeting.experts}
   meeting.rounds.push(r)
   save(meeting,r,!!r.images||!!r.documents);render(true)
   if(r.exchange)return
   if(r.task)return void runTask(meeting,r)
+  const ready=ids.filter(id=>r.answers[id].state==='ready')
+  if(!ready.length)return
   const workspace=api('/workspace',{created:r.created,space:r.space})
-  return Promise.all(ids.filter(id=>r.answers[id].state==='ready').map(id=>ask(meeting,r,id,workspace,chatKey,false,phone)))
+  return Promise.all(ready.map(id=>ask(meeting,r,id,workspace,chatKey,false,phone)))
 }
 function download(){
   if(!meeting.rounds.length)return toast('有讨论后就可以导出纪要。')
@@ -2078,7 +2649,7 @@ function showPackets(r){
   const packets=ids.filter(id=>r.answers[id].state==='done').map(id=>{
     const a=r.answers[id],text=a.delta||r.brief
     const saved=a.delta?r.brief.length-text.length:0
-    const label=(a.manual?'手动传话':a.sync||'本轮资料')+' · '+text.length.toLocaleString()+' 字'+(r.images?.length&&!a.manual?' · '+r.images.length+' 张图':'')
+    const label=(a.manual?'手动传话':r.project?'创作模式':a.sync||'本轮资料')+' · '+text.length.toLocaleString()+' 字'+(r.images?.length&&!a.manual?' · '+r.images.length+' 张图':'')
     return {name:names[id],label:label+(saved>0?' · 少发 '+saved.toLocaleString()+' 字':''),text}
   })
   if(!packets.length)packets.push({name:'本轮',label:'提问时的资料',text:r.brief})
@@ -2167,15 +2738,14 @@ document.addEventListener('click',event=>{
     save();updateComposer();draft.focus();return
   }
   if(d.action==='reviewPush'&&a&&publishPlans.has(a))return reviewPush(meeting,r,a)
-  if(d.action==='workMode')return workInfo(meeting)?void disableWork(meeting):workDialog()
+  if(d.action==='studioSpace')return workState.get(meeting)?.error?void reloadWork(meeting):studioPanel()
+  if(d.action==='workMode')return workInfo(meeting)?void disableWork(meeting):void startCreation()
   if(d.action==='endWork')return void disableWork(meeting)
-  if(d.action==='workSettings'||d.action==='useProject')return workDialog()
+  if(d.action==='workSettings')return creationSettings()
+  if(d.action==='useProject')return void startCreation()
   if(d.action==='projectRetry'&&r?.project)return useWorkText(draft.value.trim()||r.question)
   if(d.work&&a)return void showWork(meeting,r,id,d.work)
-  if(d.action==='applyWorks'&&works.has(a)){
-    const out=works.get(a)
-    return useWorkText((draft.value.trim()||names[id]+'，请把这些作品应用到项目，并检查引用。')+'\n参考素材目录：'+out.dir+'\n文件：'+out.files.join('、'))
-  }
+  if(d.action==='applyWorks'&&works.has(a))return studioPanel(meeting,r,id)
   if(d.action==='copyWorks'&&a)return void navigator.clipboard.writeText(works.get(a).dir).then(()=>toast('已复制成果目录。'),()=>toast('复制失败，请在本轮资料中查看目录。'))
   if(d.library)return browseLibrary(d.library)
   if(d.viewDoc!==undefined)return void viewDoc(Number(d.viewDoc),r)
@@ -2186,7 +2756,10 @@ document.addEventListener('click',event=>{
     const target=addressQuestion(draft.value,meeting.mode)
     if(target.named){
       if(d.mode!==target.mode)toast('已点名 '+names[target.mode]+'，删掉开头的点名即可切换发言方式。')
-    }else{meeting.mode=d.mode;save();updateComposer()}
+    }else{
+      if(canDispatch(meeting))pendingMode.set(meeting,d.mode)
+      meeting.mode=d.mode;save();updateComposer()
+    }
     draft.focus();return
   }
   if(d.open){rememberView(d.open);select(histories.get(d.open));return}
@@ -2201,7 +2774,7 @@ document.addEventListener('click',event=>{
     case 'home':rememberView('home');select(fresh(),true);break
     case 'restore':void restoreDialog();break
     case 'new':select(fresh());rememberView('new:'+meeting.id);prepareDraft(meeting,true);draft.focus();break
-    case 'menu':document.body.classList.toggle(matchMedia('(max-width: 860px)').matches?'show-rail':'collapsed');balances.refresh();break
+    case 'menu':document.body.classList.toggle(narrowRail.matches?'show-rail':'collapsed');syncRail();$('#sidebarSwitch').focus({preventScroll:true});balances.refresh();break
     case 'refreshQuota':balances.refresh(true);break
     case 'connect':connection();break
     case 'exit':confirmExit();break
@@ -2232,6 +2805,15 @@ document.addEventListener('click',event=>{
     case 'delegate':taskDialog();break
     case 'continueTask':if(r?.task&&!busy(meeting))void runTask(meeting,r);break
     case 'noteTask':editTaskNotes(r);break
+    case 'handoff':startHandoff();break
+    case 'copyHandoff':void copy(handoffMessage(r.handoffPath));break
+    case 'openHandoff':void modeRequest(meeting,'open',{created:r.created,space:r.space}).catch(e=>toast(e.message));break
+    case 'saveHandoff':{
+      const m=meeting
+      b.disabled=true
+      storeHandoff(m,r).then(()=>{save(m);if(meeting===m)render()}).catch(e=>{toast(e.message);b.disabled=false})
+      break
+    }
     case 'organize':organizeDialog();break
     case 'assess':reviewDialog(false);break
     case 'compare':reviewDialog(true);break
@@ -2239,6 +2821,13 @@ document.addEventListener('click',event=>{
     case 'askText':if(!meeting.program&&id==='agy'&&!r.flow&&!r.images?.length)void ask(meeting,r,id,undefined,undefined,true);break
     case 'repeatSummary':if(!busy(meeting))void chooseChats(r.question,'codex',r);break
     case 'stop':controllers.get(a)?.abort();break
+    case 'queue':openQueue(meeting,id);break
+    case 'cancelQueued':cancelQueued(meeting,r,id);break
+    case 'rewrite':{
+      const job=interruption(meeting)
+      if(job&&job.mode===addressQuestion(draft.value,dispatchMode(meeting)).mode)interject(meeting,job)
+      break
+    }
     case 'reveal':a.visible=true;save(meeting,r);render();announce(meeting,r,id);break
     case 'revealBoth':for(const key of ids){r.answers[key].visible=true;announce(meeting,r,key)}save(meeting,r);render();break
     case 'read':if(published(r,id))voice.read(id,a.text);break
@@ -2253,7 +2842,49 @@ document.addEventListener('click',event=>{
   }
 })
 draft.oninput=()=>{if(meeting){meeting.draft=draft.value;save();updateComposer();history()}}
-draft.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();discuss()}}
+const shortcutKey='leyou-meeting.settings.sendShortcut'
+const shortcutOptions=$('#shortcutOptions'),shortcutButton=$('#sendShortcut')
+let enterSends=false
+function setShortcut(value){
+  enterSends=value==='enter'
+  $('#sendShortcut span').textContent=enterSends?'Enter 发送':'Ctrl + Enter 发送'
+  $('#send').setAttribute('aria-keyshortcuts',enterSends?'Enter':'Control+Enter Meta+Enter')
+  for(const option of shortcutOptions.querySelectorAll('[data-shortcut]')){
+    option.setAttribute('aria-pressed',String(option.dataset.shortcut===(enterSends?'enter':'ctrl')))
+  }
+}
+function readShortcut(){
+  let value
+  try{value=localStorage.getItem(shortcutKey)}catch{}
+  setShortcut(value)
+}
+readShortcut()
+function positionShortcuts(){
+  const box=shortcutButton.getBoundingClientRect()
+  shortcutOptions.style.right=Math.max(6,innerWidth-box.right)+'px'
+  shortcutOptions.style.bottom=Math.max(6,innerHeight-box.top+7)+'px'
+}
+shortcutOptions.addEventListener('beforetoggle',e=>{
+  shortcutButton.setAttribute('aria-expanded',String(e.newState==='open'))
+  if(e.newState==='open')positionShortcuts()
+})
+window.addEventListener('resize',()=>{if(shortcutOptions.matches(':popover-open'))positionShortcuts()})
+shortcutOptions.addEventListener('click',e=>{
+  const option=e.target.closest('[data-shortcut]')
+  if(!option)return
+  setShortcut(option.dataset.shortcut)
+  try{localStorage.setItem(shortcutKey,option.dataset.shortcut)}
+  catch{toast('发送快捷键仅在当前窗口生效，未能保存。')}
+  shortcutOptions.hidePopover()
+  draft.focus({preventScroll:true})
+})
+draft.onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.shiftKey||e.altKey)return
+  const modified=e.ctrlKey||e.metaKey
+  if(enterSends?modified:!modified)return
+  e.preventDefault()
+  if(!e.repeat&&!$('#send').disabled)discuss()
+}
 window.onbeforeunload=e=>{if(exitBlocker()){e.preventDefault();e.returnValue=true}}
 const voice=setupVoice({api,panel,icon,toast,changed:updateComposer,insert:text=>{
   const prefix=draft.value&&!/\s$/.test(draft.value)?' ':''

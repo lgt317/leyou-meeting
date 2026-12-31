@@ -139,7 +139,10 @@ export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pict
       args:['exec',...(gptProfile.id?['--model',gptProfile.id]:[]),'--effort',effort,...(threadId?[]:['--service-tier',selected.fast?'fast':'default']),
         ...(project?['--ephemeral','--ignore-user-config','--cd',cwd]:ephemeral?['--ephemeral','--ignore-user-config']:cwd?['--cd',cwd,'--trust']:[]),
         '--sandbox',project?'workspace-write':'read-only','--skip-git-repo-check',
-        ...(project?['-c','windows.sandbox="elevated"','-c','sandbox_workspace_write.network_access='+project.online]:[]),
+        // Isolated exec ignores user config. Prefer the desktop MXC backend where available,
+        // keeping the same workspace-write boundary and the meeting's explicit network setting.
+        ...(project&&process.platform==='win32'?['-c','windows.sandbox="elevated"','-c','features.prefer_mxc=true']:[]),
+        ...(project?['-c','sandbox_workspace_write.network_access='+project.online]:[]),
         ...(threadId?[]:['--no-read-memories',...(effort==='ultra'?[]:['--no-subagents'])]),
         ...(!threadId?attachments:[]),'--web-search',project?.online?'live':'disabled','--json',...(threadId?['resume',...attachments,threadId]:[]),'-'],
       input:prompt+'\n'
@@ -158,6 +161,8 @@ export function requestSpec(id,prompt,settings,cwd,threadId,ephemeral=false,pict
 }
 
 function failure(id,details) {
+  if(id==='codex'&&/sandbox setup required|open sandbox provisioning service|protected Core registration is missing|windows sandbox failed/i.test(details))
+    return 'GPT 的本地沙箱未能启动，无法核对文件。请先查看本场工作区中已保存的成果。'
   if (/quota|usage limit|rate.?limit|429|resource_exhausted/i.test(details)) return names[id]+' 的额度暂不可用或请求过于频繁，请稍后重试。'
   if (id==='codex' && /service[_ -]?tier|fast mode|priority tier/i.test(details)) return 'GPT 快速模式不可用。请点击侧栏的 GPT，关闭快速模式后重试。'
   if (/reasoning[_ -]?effort|--effort|effort (level|value|is)|unsupported effort/i.test(details)) return '当前模型不支持所选思考强度。请点击侧栏的 '+names[id]+'，改回「默认」后重试。'
@@ -173,7 +178,7 @@ export function parseReply(id,stdout,stderr='',code=0) {
 }
 export function parseTurn(id,stdout,stderr='',code=0) {
   let message='',details=stderr,completed=false,failed=false,threadId,usage
-  let command=false
+  let command=false,commandBlocked=false
   for(const line of stdout.split(/\r?\n/)) {
     let e
     try { e=JSON.parse(line) } catch { continue }
@@ -186,8 +191,12 @@ export function parseTurn(id,stdout,stderr='',code=0) {
       if (e.type==='error'||e.type==='turn.failed') details+=' '+(e.error?.message||e.message||'')
     } else if(e.event==='init') {
       threadId=e.conversation_id??e.init?.conversation_id
-    } else if(e.event==='tool_call'){
-      command ||= /^(run_command|bash|powershell)$/i.test(e.tool_call?.name||e.tool_name||e.tool?.name||e.name||'')
+    } else if(e.event==='tool_call'||e.event==='step_update'){
+      const step=e.step_update||e,tool=step.tool_info||step.tool_call||step.tool
+      if(/^(run_command|bash|powershell)$/i.test(tool?.name||step.tool_name||step.name||'')){
+        command=true
+        commandBlocked ||= /permission check failed|denied|confirmation required|waiting_for_user/i.test(tool?.error?.message||'')
+      }
     } else if(e.event==='result') {
       const result=e.result || {}
       threadId=result.conversation_id??e.conversation_id??threadId
@@ -199,16 +208,19 @@ export function parseTurn(id,stdout,stderr='',code=0) {
   }
   if(code!==0||failed||!completed||typeof message!=='string'||!message.trim()){
     const reason=details+' '+stdout.slice(-3000)
-    if(id==='agy'&&(/permission check failed for command|denied permission to run command|soft-denying tool confirmation|tool[_ ](?:permission|confirmation)[_ ](?:denied|required)|waiting_for_user/i.test(reason)||
-      (command&&/denied|blocked|permission|waiting|cancelled/i.test(reason)))){
+    const denied=/permission check failed for command|denied permission to run command/i.test(details)
+    if(id==='agy'&&(commandBlocked||denied||/soft-denying tool confirmation|tool[_ ](?:permission|confirmation)[_ ](?:denied|required)|waiting_for_user/i.test(details)||
+      (command&&/denied|blocked|permission required|cancelled/i.test(details)))){
       const error=new Error('Gemini 尝试调用需要确认的工具，后台无法弹窗授权，已停止本次回答。')
       error.code='TOOL_BLOCKED'
+      error.commandBlocked=commandBlocked||denied
+      if(usage)error.counters=usage
       throw error
     }
     throw new Error(failure(id,reason))
   }
   if(message.length>30000) throw new Error('答复过长，请要求对方精简后重试。')
-  return {answer:message.trim(),threadId:validId(threadId)?threadId:undefined,...(usage?{counters:usage}:{})}
+  return {answer:message.trim(),...(commandBlocked?{commandBlocked:true}:{}),threadId:validId(threadId)?threadId:undefined,...(usage?{counters:usage}:{})}
 }
 
 function stopProcess(child) {

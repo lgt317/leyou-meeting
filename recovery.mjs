@@ -20,9 +20,9 @@ async function readMarkdown(path,day){
     const head=/^(\d+) 轮 · (.+?) · (\d\d:\d\d:\d\d)( ★)?\n\n\*\*主持人 · 小乐\*\*\n\n/.exec(part)
     if(!head)return
     const review=head[2]==='互相印证'
-    const kind=({'会议纪要':'minutes','二号评审':'assess','交叉印证':'compare','委派任务':'task'})[head[2]]
+    const kind=({'执行交接单':'handoff','会议纪要':'minutes','二号评审':'assess','交叉印证':'compare','委派任务':'task'})[head[2]]
     const exchange=head[2]==='自由讨论'||head[2]==='辩论模式'
-    const mode=kind?({minutes:'codex',assess:'agy',compare:'both',task:part.slice(head[0].length).startsWith('GPT 负责')?'codex':'agy'})[kind]:review||exchange?'both':Object.keys(modes).find(key=>modes[key]===head[2])
+    const mode=kind?({handoff:'codex',minutes:'codex',assess:'agy',compare:'both',task:part.slice(head[0].length).startsWith('GPT 负责')?'codex':'agy'})[kind]:review||exchange?'both':Object.keys(modes).find(key=>modes[key]===head[2])
     const r={number:Number(head[1]),created:new Date(day+'T'+head[3]).getTime(),mode,review,decision:'',answers:{}}
     if(head[4])r.starred=true
     const fields=part.slice(head[0].length).split(/\n\n(### (?:员工一号 · GPT|员工二号 · Gemini)(?:（手动录入）)?|### 主持人定论)\n\n/)

@@ -129,7 +129,7 @@ export function createMeter(probe){
     signal.throwIfAborted()
     let result
     try{result=await run()}catch(e){
-      if(probe&&!signal.aborted)e.meter={id,stage,group,interrupted:true}
+      if((probe||e.counters)&&!signal.aborted)e.meter=publicUsage([{id,stage,group,interrupted:true,...perCall(e.counters,prior?.counters,!!prior)}])?.[0]
       throw e
     }
     const counters=result?.counters

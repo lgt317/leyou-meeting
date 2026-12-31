@@ -1,7 +1,7 @@
 import {ids,names,modeTitle,flowName} from './meeting.mjs'
 import {totals} from './usage.mjs'
 
-const stages={summary:'聊天总结',plan:'派工',work:'执行',revise:'修改',audit:'验收',minutes:'纪要',assess:'评审',compare:'交叉印证',call:'通话'}
+const stages={summary:'聊天总结',plan:'派工',work:'执行',revise:'修改',audit:'验收',minutes:'纪要',handoff:'执行交接单',assess:'评审',compare:'交叉印证',call:'通话'}
 const num=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—'
 const pct=r=>r===null?'—':(r*100).toFixed(2)+'%'
 const period=m=>m===10080?'周额度':m===300?'5 小时额度':m===1440?'日额度':m+' 分钟额度'

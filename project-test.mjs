@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto'
 import childProcess,{execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 import {syncBuiltinESMExports} from 'node:module'
-import {requestSpec} from './engines.mjs'
+import {requestSpec,parseTurn} from './engines.mjs'
 import {projectService} from './project.mjs'
 
 test('meeting work mode survives restart, revokes and isolates grants',async t=>{
@@ -15,7 +15,11 @@ test('meeting work mode survives restart, revokes and isolates grants',async t=>
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const state=join(dir,'private')
   const service=projectService(state)
-  const b={action:'enable',confirm:true,github:false,previous:null,created:Date.now(),id:'codex',meetingId:randomUUID(),brief:'test',path:dir,online:false}
+  const workspace=join(dir,'meeting'),project=join(dir,'original')
+  await mkdir(workspace)
+  await mkdir(project)
+  const enable=body=>service.mode(body,async()=>workspace)
+  const b={action:'enable',confirm:true,github:false,previous:null,created:Date.now(),id:'codex',meetingId:randomUUID(),brief:'test',path:project,online:false}
   const spec=(id,mode)=>requestSpec(id,'abc',{effort:'low'},dir,undefined,false,[],mode).args
   const opt=(a,k)=>a[a.indexOf(k)+1]
   assert.equal(opt(spec('codex'),'--sandbox'),'read-only')
@@ -24,38 +28,49 @@ test('meeting work mode survives restart, revokes and isolates grants',async t=>
   assert.equal(opt(args,'--sandbox'),'workspace-write')
   assert.equal(opt(args,'--web-search'),'live')
   assert.equal(args.includes('--trust'),false)
-  assert.ok(spec('codex',{online:false}).includes('sandbox_workspace_write.network_access=false'))
+  const offline=spec('codex',{online:false})
+  assert.equal(opt(offline,'--sandbox'),'workspace-write')
+  assert.equal(opt(offline,'--web-search'),'disabled')
+  assert.ok(offline.includes('sandbox_workspace_write.network_access=false'))
+  assert.ok(args.includes('sandbox_workspace_write.network_access=true'))
+  for(const a of [args,offline]){
+    assert.equal(a.includes('features.prefer_mxc=true'),process.platform==='win32')
+    assert.ok(a.includes('--ignore-user-config'))
+    assert.equal(opt(a,'--cd'),dir)
+  }
+  assert.throws(()=>parseTurn('codex','','windows sandbox failed: open sandbox provisioning service',1),/本地沙箱/)
+  assert.throws(()=>parseTurn('codex','','sandbox setup required: offline firewall settings changed',1),/本地沙箱/)
   const agy=spec('agy',{online:false})
   assert.equal(opt(agy,'--mode'),'accept-edits')
   assert.deepEqual(JSON.parse(opt(agy,'--settings')).trustedWorkspaces,[dir])
   assert.throws(()=>spec('agy',{online:true}))
   assert.throws(()=>requestSpec('codex','x',{},dir,randomUUID(),false,[],{online:true}))
-  await assert.rejects(service.mode({...b,path:parse(dir).root}))
-  await assert.rejects(service.mode({...b,path:'relative'}))
-  await assert.rejects(service.mode({...b,confirm:false}))
-  const workspace=join(dir,'meeting')
-  await mkdir(workspace)
+  await assert.rejects(enable({...b,path:parse(dir).root}))
+  await assert.rejects(enable({...b,path:'relative'}))
+  await assert.rejects(enable({...b,confirm:false}))
   const dispatch=(body,runner)=>service.runWork(body,'abc',[],workspace,new AbortController(),runner)
-  b.project=(await service.mode(b)).mode.grant
+  b.project=(await enable(b)).mode.grant
   assert.equal((await projectService(state).mode({...b,action:'read'})).mode.grant,b.project)
   await assert.rejects(dispatch({...b,meetingId:randomUUID()}),/已关闭/)
-  await assert.rejects(service.mode(b),/其他窗口/)
+  await assert.rejects(enable(b),/其他窗口/)
   const out=await dispatch({...b,brief:'new'},async()=>({result:{answer:'changed!'}}))
-  assert.match(out.answer,/未检测到文件变化/)
-  const file=join(dir,'demo.txt')
+  assert.equal(out.answer,'changed!')
+  const file=join(workspace,'GPT 工作成果','demo.txt')
   await writeFile(file,'old')
   const ok=await dispatch(b,async(prompt,cwd,access)=>{
     assert.equal(access.online,false)
-    assert.equal(cwd,dir)
+    assert.equal(cwd,join(workspace,'GPT 工作成果'))
     await writeFile(file,'new')
-    await writeFile(join(dir,'logo.svg'),'<svg/>')
+    await writeFile(join(cwd,'other.bin'),'not previewed')
+    await writeFile(join(cwd,'logo.svg'),'<svg/>')
     return {result:'ok'}
   })
-  assert.match(ok.answer,/修改 · demo.txt/)
+  assert.match(ok.answer,/修改 · demo\.txt · 本机已读回/)
+  assert.doesNotMatch(ok.answer,/other\.bin · 本机已读回/)
   assert.match(ok.answer,/新增 · logo.svg/)
   assert.equal(ok.publish,undefined)
   const previous=b.project
-  b.project=(await service.mode({...b,previous,online:true})).mode.grant
+  b.project=(await enable({...b,previous,online:true})).mode.grant
   await assert.rejects(dispatch({...b,project:previous}),/已关闭/)
   await dispatch({...b,id:'agy'},async(prompt,root,access)=>{
     assert.equal(access.online,false)
@@ -70,7 +85,7 @@ test('meeting work mode survives restart, revokes and isolates grants',async t=>
   await started.promise
   const waiting=dispatch(b,()=>assert.fail('queued after disable'))
   const checked=Promise.all([assert.rejects(stopped),assert.rejects(waiting)])
-  await service.mode({...b,action:'disable'})
+  await enable({...b,action:'disable'})
   await checked
   const restarted=projectService(state)
   assert.equal((await restarted.mode({...b,action:'read'})).mode,null)
@@ -108,12 +123,15 @@ test('offline git review, content recheck and confirmed push',{skip:!process.env
   const {projectService:isolated}=await import('./project.mjs?local-test')
   const s=isolated(join(dir,'private'))
   const b={path:root,id:'codex',online:false,github:true,meetingId:randomUUID(),brief:'change'}
-  const job=(await s.mode({...b,action:'enable',confirm:true,previous:null})).mode
-  const change=async(value)=>{
-    return s.runWork({...b,project:job.grant,created:Date.now()},'test',[],dir,new AbortController(),async()=>{
-      await writeFile(file,value)
-      return {result:'ok'}
-    })
+  const workspace=join(dir,'room')
+  await mkdir(workspace)
+  const op=args=>s.mode({...b,...args},async()=>workspace)
+  const job=(await op({action:'enable',confirm:true,previous:null})).mode
+  const change=async value=>{
+    await writeFile(join(workspace,'GPT 工作成果','logo.svg'),value)
+    const saved=await op({action:'finalize',source:'codex',files:['logo.svg']})
+    const plan=await op({action:'prepareApply',grant:job.grant,files:[{name:saved.files[0],to:'logo.svg'}]})
+    return op({action:'apply',grant:job.grant,token:plan.token,confirm:true})
   }
   const first=await change('new\n')
   assert.ok(first.publish,first.answer)

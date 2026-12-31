@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 
 [assembly:AssemblyTitle("乐游会议室安装程序")]
 [assembly:AssemblyProduct("乐游会议室")]
-[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
 
 sealed class RoomSetup:Form {
     const string App="乐游会议室";
@@ -116,7 +116,7 @@ sealed class RoomSetup:Form {
         stop.FlatAppearance.BorderColor=Color.FromArgb(195,216,209);
         var install=Put(new Button{Text="安装并打开",FlatStyle=FlatStyle.Flat,BackColor=green,ForeColor=Color.White},324,346,155,42);
         if(updating){
-            Text="更新乐游会议室 · 1.1.0";
+            Text="更新乐游会议室 · 1.2.0";
             install.Text="更新并打开";
             info.Text="先从托盘大退。更新会保留旧版备份和会议记录。";
             string old=Path.Combine(target,"web","meeting.mjs");
