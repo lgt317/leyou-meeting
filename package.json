@@ -1,6 +1,6 @@
 {
   "name": "leyou-meeting",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "A local Windows meeting room for a human host, Codex CLI and Antigravity CLI.",
   "license": "MIT",

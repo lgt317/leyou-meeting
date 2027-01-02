@@ -27,7 +27,7 @@ The demo uses simulated replies. [Full-size screenshot](docs/images/discussion.p
 
 Use Windows 10 or 11 x64, Chrome or Edge, and your own signed-in CLI tools. GPT uses `codex.exe` and Gemini uses `agy.exe`. The app does not distribute either CLI. Features and available models depend on your CLI versions and accounts.
 
-**Desktop.** Download the ZIP ending in `windows-x64.zip` from [Releases](https://github.com/lgt317/leyou-meeting/releases/latest), verify it against `SHA256SUMS.txt`, extract the unsigned installer and run `Leyou-Meeting-Setup.exe`. Choose a host nickname. The installer includes Node.js. Use the tray menu to select a trusted `agy.exe` or sign in. Closing the window leaves the service running. Click the tray icon to reopen or select 大退 to stop it.
+**Desktop.** Download the ZIP ending in `windows-x64.zip` from [Releases](https://github.com/lgt317/leyou-meeting/releases/latest), verify it against `SHA256SUMS.txt`, extract the unsigned installer and run `Leyou-Meeting-Setup.exe`. Choose a host nickname. The installer includes Node.js. Use the tray menu to select a trusted `agy.exe` or sign in. The taskbar label and window title read `leyou`. Closing the window leaves the service running. Click the tray icon to reopen or select 大退 to stop it.
 
 **Source.** With Node.js 22+ installed, run these commands at the repository root. There are no required npm dependencies.
 

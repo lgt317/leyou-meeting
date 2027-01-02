@@ -17,6 +17,8 @@ using System.Windows.Forms;
 internal static class Launcher
 {
     private const string Title = "乐游会议室 · Leyou Meeting";
+    private const string TaskbarTitle = "leyou";
+    private const string RoomMarker = "LeyouMeetingPublicDesktop_17846_Window";
     private const string Url = "http://127.0.0.1:17846/";
     private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     private static readonly string Programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -52,6 +54,15 @@ internal static class Launcher
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindow(string className, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool SetProp(IntPtr window, string name, IntPtr value);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetProp(IntPtr window, string name);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr param,
+        string text, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr handle);
     [DllImport("user32.dll")]
@@ -168,7 +179,13 @@ internal static class Launcher
     private static IntPtr RoomWindow()
     {
         // A normal tab has the browser name in the title. Never close the whole browser.
-        IntPtr handle = FindWindow("Chrome_WidgetWin_1", Title);
+        // Only accept a short caption on a window we identified before renaming.
+        // The marker survives tray restarts and goes away with the Chrome window.
+        IntPtr handle = IntPtr.Zero;
+        while ((handle = FindWindowEx(IntPtr.Zero, handle, "Chrome_WidgetWin_1", TaskbarTitle)) != IntPtr.Zero)
+            if (GetProp(handle, RoomMarker) != IntPtr.Zero) break;
+        bool needsCaption = handle == IntPtr.Zero;
+        if (needsCaption) handle = FindWindow("Chrome_WidgetWin_1", Title);
         if (handle == IntPtr.Zero) return handle;
         int pid;
         GetWindowThreadProcessId(handle, out pid);
@@ -176,7 +193,15 @@ internal static class Launcher
         {
             using (var process = Process.GetProcessById(pid))
                 if (String.Equals(process.MainModule.FileName, Chrome, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (needsCaption && SetProp(handle, RoomMarker, new IntPtr(1)))
+                    {
+                        const uint WM_SETTEXT = 0x000C, SMTO_ABORTIFHUNG = 2;
+                        IntPtr result;
+                        SendMessageTimeout(handle, WM_SETTEXT, IntPtr.Zero, TaskbarTitle, SMTO_ABORTIFHUNG, 200, out result);
+                    }
                     return handle;
+                }
         }
         catch (ArgumentException) { } // Closed during lookup.
         catch (InvalidOperationException) { }

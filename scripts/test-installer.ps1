@@ -27,6 +27,13 @@ foreach ($file in '乐游会议室.exe','bin/Node-LICENSE.txt','project.mjs','sm
 if ((Get-FileHash -LiteralPath "$sample\bin\node.exe").Hash -ne 'B1ACE379282A421FDD144E7B4B6870BEC23DABA268F8919E3405B307D7C5500E') {
     throw 'Node.js runtime mismatch'
 }
+$launcher = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$sample\乐游会议室.exe")).GetType('Launcher')
+$expected = @{ TaskbarTitle = 'leyou'; RoomMarker = 'LeyouMeetingPublicDesktop_17846_Window'; Title = '乐游会议室 · Leyou Meeting' }
+foreach ($key in $expected.Keys) {
+    if ($launcher.GetField($key,[Reflection.BindingFlags]'Static,NonPublic').GetRawConstantValue() -cne $expected[$key]) {
+        throw "Unexpected launcher setting: $key"
+    }
+}
 $oldHome = $env:CODEX_HOME
 Push-Location -LiteralPath $sample
 try {
